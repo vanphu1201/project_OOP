@@ -78,5 +78,27 @@ endif()
 
 add_test(NAME ClockTest COMMAND clock_test)
 
+# Test Bước 3 (Trần Văn Phú): Value Object AuditLogEntry
+add_executable(audit_log_entry_test
+    tests/src/unit/audit/AuditLogEntryTest.cpp
+    src/domain/audit/AuditLogEntry.cpp
+)
+
+target_include_directories(audit_log_entry_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+if(MSVC)
+    target_compile_options(audit_log_entry_test PRIVATE /W4)
+else()
+    target_compile_options(audit_log_entry_test PRIVATE -Wall -Wextra)
+    if(ENABLE_SANITIZERS)
+        target_compile_options(audit_log_entry_test PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(audit_log_entry_test PRIVATE -fsanitize=address,undefined)
+    endif()
+endif()
+
+add_test(NAME AuditLogEntryTest COMMAND audit_log_entry_test)
+
 # Nơi đăng ký các module con tiếp theo khi thành viên hoàn thiện code:
 # Lưu ý: tests/include/ chỉ dùng cho target kiểm thử (target_include_directories).
