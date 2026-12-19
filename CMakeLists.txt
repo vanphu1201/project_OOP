@@ -151,5 +151,28 @@ endif()
 
 add_test(NAME AuditLogTest COMMAND audit_log_test)
 
+# Test Bước 6 (Trần Văn Phú): UndoResult và IUndoableCommand
+add_executable(undo_result_test
+    tests/src/unit/undo/UndoResultTest.cpp
+    src/domain/undo/UndoResult.cpp
+    src/domain/audit/AuditLogEntry.cpp
+)
+
+target_include_directories(undo_result_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+if(MSVC)
+    target_compile_options(undo_result_test PRIVATE /W4)
+else()
+    target_compile_options(undo_result_test PRIVATE -Wall -Wextra)
+    if(ENABLE_SANITIZERS)
+        target_compile_options(undo_result_test PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(undo_result_test PRIVATE -fsanitize=address,undefined)
+    endif()
+endif()
+
+add_test(NAME UndoResultTest COMMAND undo_result_test)
+
 # Nơi đăng ký các module con tiếp theo khi thành viên hoàn thiện code:
 # Lưu ý: tests/include/ chỉ dùng cho target kiểm thử (target_include_directories).
