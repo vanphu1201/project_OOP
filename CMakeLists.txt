@@ -259,5 +259,38 @@ endif()
 
 add_test(NAME NvdhUndoCommandsTest COMMAND nvdh_undo_commands_test)
 
+# Test Bước 9b (Trần Văn Phú): 2 lệnh hoàn tác của NVCT (CreateDraftDebitNoteCommand, CreateAdjustmentCommand)
+add_executable(nvct_undo_commands_test
+    tests/src/unit/undo/NvctUndoCommandsTest.cpp
+    src/domain/undo/commands/CreateDraftDebitNoteCommand.cpp
+    src/domain/undo/commands/CreateAdjustmentCommand.cpp
+    src/domain/undo/UndoService.cpp
+    src/domain/undo/UndoResult.cpp
+    src/domain/audit/AuditLog.cpp
+    src/domain/audit/AuditLogEntry.cpp
+    src/domain/documents/DebitNote.cpp
+    src/domain/documents/AdjustmentNote.cpp
+    src/domain/fees/Money.cpp
+    tests/src/fakes/FakeClock.cpp
+    tests/src/fakes/FakeAuditLogger.cpp
+)
+
+target_include_directories(nvct_undo_commands_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/include
+)
+
+if(MSVC)
+    target_compile_options(nvct_undo_commands_test PRIVATE /W4)
+else()
+    target_compile_options(nvct_undo_commands_test PRIVATE -Wall -Wextra)
+    if(ENABLE_SANITIZERS)
+        target_compile_options(nvct_undo_commands_test PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(nvct_undo_commands_test PRIVATE -fsanitize=address,undefined)
+    endif()
+endif()
+
+add_test(NAME NvctUndoCommandsTest COMMAND nvct_undo_commands_test)
+
 # Nơi đăng ký các module con tiếp theo khi thành viên hoàn thiện code:
 # Lưu ý: tests/include/ chỉ dùng cho target kiểm thử (target_include_directories).
