@@ -2,6 +2,8 @@
 add_library(logistics_domain_booking STATIC
     CargoItem.cpp
     Booking.cpp
+    SurchargeRecord.cpp
+    Shipment.cpp
 )
 
 target_include_directories(logistics_domain_booking PUBLIC
