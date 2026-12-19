@@ -1,7 +1,7 @@
 #pragma once
 
-#include "DateTime.h"
-#include "DemDetStatus.h"
+#include "domain/common/DateTime.h"
+#include "domain/documents/DemDetStatus.h"
 
 #include <algorithm>
 #include <stdexcept>

@@ -1,9 +1,9 @@
 #pragma once
 
-#include "DateTime.h"
-#include "DemDetAlertItem.h"
-#include "DemDetStatus.h"
-#include "MissingTariffAlertItem.h"
+#include "domain/common/DateTime.h"
+#include "domain/documents/DemDetAlertItem.h"
+#include "domain/documents/DemDetStatus.h"
+#include "domain/documents/MissingTariffAlertItem.h"
 
 #include <algorithm>
 #include <stdexcept>
