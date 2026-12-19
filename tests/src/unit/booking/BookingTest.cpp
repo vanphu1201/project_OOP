@@ -115,6 +115,18 @@ void testInvalidIdentifiersAndCargoItems() {
     checkThrows<std::invalid_argument>(
         [&] { Booking("BK-001", "CUST-001", "LINE-01", "   ", bookingDate, cutOffTime, items); },
         "blank routeId rejected");
+    checkThrows<std::invalid_argument>(
+        [&] { Booking("BK 001", "CUST-001", "LINE-01", "ROUTE-01", bookingDate, cutOffTime, items); },
+        "internal space in bookingId rejected");
+    checkThrows<std::invalid_argument>(
+        [&] { Booking("BK-001", "CUST 001", "LINE-01", "ROUTE-01", bookingDate, cutOffTime, items); },
+        "internal space in customerId rejected");
+    checkThrows<std::invalid_argument>(
+        [&] { Booking("BK-001", "CUST-001", "LINE\t01", "ROUTE-01", bookingDate, cutOffTime, items); },
+        "internal whitespace in shippingLineId rejected");
+    checkThrows<std::invalid_argument>(
+        [&] { Booking("BK-001", "CUST-001", "LINE-01", "ROUTE 01", bookingDate, cutOffTime, items); },
+        "internal space in routeId rejected");
 
     // C-06: cargoItems phải có ít nhất 1 phần tử.
     checkThrows<std::invalid_argument>(

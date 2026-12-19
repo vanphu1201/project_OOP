@@ -64,6 +64,12 @@ void testConstructionAndInvariants() {
     checkThrows<std::invalid_argument>(
         [] { CustomerOperation("CUST-001", " \n "); },
         "blank bookingId rejected");
+    checkThrows<std::invalid_argument>(
+        [] { CustomerOperation("CUST 001", "BK-001"); },
+        "internal space in customerId rejected");
+    checkThrows<std::invalid_argument>(
+        [] { CustomerOperation("CUST-001", "BK 001"); },
+        "internal space in bookingId rejected");
 }
 
 void testCompletePathAndImmutability() {
@@ -76,6 +82,9 @@ void testCompletePathAndImmutability() {
     checkThrows<std::invalid_argument>(
         [&] { op.markCompleted("   \t"); },
         "markCompleted rejects blank debitNoteId");
+    checkThrows<std::invalid_argument>(
+        [&] { op.markCompleted("DN 100"); },
+        "markCompleted rejects internal space in debitNoteId");
     check(op.getStatus() == CustomerOperationStatus::InProgress,
           "status stays InProgress after rejected markCompleted");
     check(!op.getIssuedDebitNoteId().has_value(),
@@ -137,6 +146,9 @@ void testCancelPathAndImmutability() {
     checkThrows<std::invalid_argument>(
         [&] { op.markCancelled("  \n "); },
         "markCancelled rejects blank debitNoteId");
+    checkThrows<std::invalid_argument>(
+        [&] { op.markCancelled("DN 202"); },
+        "markCancelled rejects internal space in debitNoteId");
     check(op.getStatus() == CustomerOperationStatus::CancelledPendingDebitNote,
           "status stays CancelledPendingDebitNote after rejected calls");
     check(!op.getIssuedDebitNoteId().has_value(),

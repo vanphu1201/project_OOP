@@ -59,6 +59,9 @@ void testInvalidConstruction() {
     checkThrows<std::invalid_argument>(
         [] { Customer("   \t\n ", "Nguyen Van A", "0912345678"); },
         "whitespace customerId rejected");
+    checkThrows<std::invalid_argument>(
+        [] { Customer("CUST 001", "Nguyen Van A", "0912345678"); },
+        "internal space in customerId rejected");
 
     // C1-3: fullName rỗng hoặc toàn khoảng trắng.
     checkThrows<std::invalid_argument>(

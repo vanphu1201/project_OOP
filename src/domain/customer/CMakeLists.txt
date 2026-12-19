@@ -2,6 +2,12 @@
 add_library(logistics_domain_customer STATIC
     Customer.cpp
     CustomerOperation.cpp
+    CustomerOperationView.cpp
+    CustomerOperationQueryResult.cpp
+)
+
+target_link_libraries(logistics_domain_customer PUBLIC
+    logistics_domain_booking
 )
 
 target_include_directories(logistics_domain_customer PUBLIC
