@@ -195,5 +195,33 @@ endif()
 
 add_test(NAME TransactionScopeTest COMMAND transaction_scope_test)
 
+# Test Bước 8 (Trần Văn Phú): Service UndoService (cô lập với StubRepo + FakeClock + FakeAuditLogger)
+add_executable(undo_service_test
+    tests/src/unit/undo/UndoServiceTest.cpp
+    src/domain/undo/UndoService.cpp
+    src/domain/undo/UndoResult.cpp
+    src/domain/audit/AuditLog.cpp
+    src/domain/audit/AuditLogEntry.cpp
+    tests/src/fakes/FakeClock.cpp
+    tests/src/fakes/FakeAuditLogger.cpp
+)
+
+target_include_directories(undo_service_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/include
+)
+
+if(MSVC)
+    target_compile_options(undo_service_test PRIVATE /W4)
+else()
+    target_compile_options(undo_service_test PRIVATE -Wall -Wextra)
+    if(ENABLE_SANITIZERS)
+        target_compile_options(undo_service_test PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(undo_service_test PRIVATE -fsanitize=address,undefined)
+    endif()
+endif()
+
+add_test(NAME UndoServiceTest COMMAND undo_service_test)
+
 # Nơi đăng ký các module con tiếp theo khi thành viên hoàn thiện code:
 # Lưu ý: tests/include/ chỉ dùng cho target kiểm thử (target_include_directories).
