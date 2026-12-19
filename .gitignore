@@ -1,0 +1,39 @@
+# Thư mục build
+build/
+cmake-build-*/
+out/
+
+# File biên dịch và thư viện
+*.exe
+*.out
+*.app
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dll
+*.dylib
+*.pdb
+*.ilk
+
+# IDE và trình soạn thảo cá nhân
+.vscode/
+.idea/
+.vs/
+*.suo
+*.user
+*.sln
+*.vcxproj*
+compile_commands.json
+
+# Hệ điều hành
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Dữ liệu phát sinh khi chạy và log tạm
+data/runtime/*
+!data/runtime/.gitkeep
+*.log
+*.tmp
