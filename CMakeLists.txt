@@ -53,5 +53,30 @@ endif()
 
 add_test(NAME DateTimeRoleTest COMMAND datetime_role_test)
 
+# Test Bước 2 (Trần Văn Phú): IClock, SystemClock, SimulatedClock, FakeClock
+add_executable(clock_test
+    tests/src/unit/clock/ClockTest.cpp
+    src/infrastructure/clock/SystemClock.cpp
+    src/infrastructure/clock/SimulatedClock.cpp
+    tests/src/fakes/FakeClock.cpp
+)
+
+target_include_directories(clock_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/include
+)
+
+if(MSVC)
+    target_compile_options(clock_test PRIVATE /W4)
+else()
+    target_compile_options(clock_test PRIVATE -Wall -Wextra)
+    if(ENABLE_SANITIZERS)
+        target_compile_options(clock_test PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(clock_test PRIVATE -fsanitize=address,undefined)
+    endif()
+endif()
+
+add_test(NAME ClockTest COMMAND clock_test)
+
 # Nơi đăng ký các module con tiếp theo khi thành viên hoàn thiện code:
 # Lưu ý: tests/include/ chỉ dùng cho target kiểm thử (target_include_directories).
