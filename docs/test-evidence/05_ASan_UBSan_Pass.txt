@@ -1,0 +1,18 @@
+Build: OK (C++17 -Wall -Wextra -Wpedantic -Werror)
+PASS: Money (normal, negative, overflow, unchanged)
+PASS: DemDetTier (boundaries and invalid tier)
+PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+PASS: FakeCsvReader copy and missing input
+PASS: ImportReport counts and details
+PASS: CSVReader BOM, quotes, line number, malformed
+PASS: role rejected and audited
+PASS: preview duplicate/status/no writes
+PASS: cancel no changes
+PASS: revalidate at confirm; only valid rows imported
+PASS: no replay
+PASS: customer/date/cargo validation
+PASS: fake atomic creation refused
+PASS: delegate booking creation
+PASS: audit failure stops later rows, preserves reported commit
+PASS: missing file and failed audit reported
+ALL TESTS PASSED (draft inter-module contracts)

@@ -1,0 +1,1779 @@
+../github/src/domain/import/ImportValidator.cpp:16:35: error: missing terminating " character [-Werror]
+   16 |     return text.find_first_not_of("
+      |                                   ^
+../github/src/domain/import/ImportValidator.cpp:16:35: error: missing terminating " character
+   16 |     return text.find_first_not_of("
+      |                                   ^     
+../github/src/domain/import/ImportValidator.cpp:17:1: error: missing terminating " character [-Werror]
+   17 | ") == std::string::npos;
+      | ^
+../github/src/domain/import/ImportValidator.cpp:17:1: error: missing terminating " character
+   17 | ") == std::string::npos;
+      | ^~~~~~~~~~~~~~~~~~~~~~~~
+../github/src/domain/import/ImportValidator.cpp: In function ‘bool logistics::{anonymous}::blank(const std::string&)’:
+../github/src/domain/import/ImportValidator.cpp:18:1: error: expected primary-expression before ‘}’ token
+   18 | }
+      | ^
+../github/src/domain/import/ImportValidator.cpp:16:35: error: expected ‘;’ before ‘}’ token
+   16 |     return text.find_first_not_of("
+      |                                   ^
+      |                                   ;
+   17 | ") == std::string::npos;
+   18 | }
+      | ~                                  
+cc1plus: all warnings being treated as errors
+../github/src/presentation/fees/TariffMenu.cpp:6:95: error: missing terminating ' character [-Werror]
+    6 |     output << "Hang: " << tariff.getShippingLineId() << ", tuyen: " << tariff.getRouteId() << '
+      |                                                                                               ^
+../github/src/presentation/fees/TariffMenu.cpp:6:95: error: missing terminating ' character
+../github/src/presentation/fees/TariffMenu.cpp:7:1: error: missing terminating ' character [-Werror]
+    7 | ';
+      | ^
+../github/src/presentation/fees/TariffMenu.cpp:7:1: error: missing terminating ' character
+    7 | ';
+      | ^~
+../github/src/presentation/fees/TariffMenu.cpp:10:103: error: missing terminating ' character [-Werror]
+   10 |             tariff.getShippingLineId(), tariff.getRouteId(), tariff.getEffectiveFrom()).getValue() << '
+      |                                                                                                       ^
+../github/src/presentation/fees/TariffMenu.cpp:10:103: error: missing terminating ' character
+../github/src/presentation/fees/TariffMenu.cpp:11:1: error: missing terminating ' character [-Werror]
+   11 | ';
+      | ^
+../github/src/presentation/fees/TariffMenu.cpp:11:1: error: missing terminating ' character
+   11 | ';
+      | ^~
+../github/src/presentation/fees/TariffMenu.cpp:12:65: error: missing terminating ' character [-Werror]
+   12 |     } catch (const std::exception& ex) { output << ex.what() << '
+      |                                                                 ^
+../github/src/presentation/fees/TariffMenu.cpp:12:65: error: missing terminating ' character
+../github/src/presentation/fees/TariffMenu.cpp:13:1: error: missing terminating ' character [-Werror]
+   13 | '; }
+      | ^
+../github/src/presentation/fees/TariffMenu.cpp:13:1: error: missing terminating ' character
+   13 | '; }
+      | ^~~~
+../github/src/presentation/fees/TariffMenu.cpp:17:38: error: missing terminating " character [-Werror]
+   17 |         if (days) output << *days << " ngay mien phi
+      |                                      ^
+../github/src/presentation/fees/TariffMenu.cpp:17:38: error: missing terminating " character
+   17 |         if (days) output << *days << " ngay mien phi
+      |                                      ^~~~~~~~~~~~~~~
+../github/src/presentation/fees/TariffMenu.cpp:18:1: error: missing terminating " character [-Werror]
+   18 | ";
+      | ^
+../github/src/presentation/fees/TariffMenu.cpp:18:1: error: missing terminating " character
+   18 | ";
+      | ^~
+../github/src/presentation/fees/TariffMenu.cpp:19:24: error: missing terminating " character [-Werror]
+   19 |         else output << "thieu cau hinh ngay mien phi
+      |                        ^
+../github/src/presentation/fees/TariffMenu.cpp:19:24: error: missing terminating " character
+   19 |         else output << "thieu cau hinh ngay mien phi
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../github/src/presentation/fees/TariffMenu.cpp:20:1: error: missing terminating " character [-Werror]
+   20 | ";
+      | ^
+../github/src/presentation/fees/TariffMenu.cpp:20:1: error: missing terminating " character
+   20 | ";
+      | ^~
+../github/src/presentation/fees/TariffMenu.cpp:25:65: error: missing terminating " character [-Werror]
+   25 |             output << ": " << tier.getDailyRate().getValue() << "/ngay
+      |                                                                 ^
+../github/src/presentation/fees/TariffMenu.cpp:25:65: error: missing terminating " character
+   25 |             output << ": " << tier.getDailyRate().getValue() << "/ngay
+      |                                                                 ^~~~~~
+../github/src/presentation/fees/TariffMenu.cpp:26:1: error: missing terminating " character [-Werror]
+   26 | ";
+      | ^
+../github/src/presentation/fees/TariffMenu.cpp:26:1: error: missing terminating " character
+   26 | ";
+      | ^~
+../github/src/presentation/fees/TariffMenu.cpp: In member function ‘void logistics::TariffMenu::show(const logistics::Tariff&, std::ostream&) const’:
+../github/src/presentation/fees/TariffMenu.cpp:8:5: error: expected primary-expression before ‘try’
+    8 |     try {
+      |     ^~~
+../github/src/presentation/fees/TariffMenu.cpp:12:7: error: expected primary-expression before ‘catch’
+   12 |     } catch (const std::exception& ex) { output << ex.what() << '
+      |       ^~~~~
+../github/src/presentation/fees/TariffMenu.cpp:29:2: error: expected ‘}’ at end of input
+   29 | }
+      |  ^
+../github/src/presentation/fees/TariffMenu.cpp:5:73: note: to match this ‘{’
+    5 | void TariffMenu::show(const Tariff& tariff, std::ostream& output) const {
+      |                                                                         ^
+../github/src/presentation/fees/TariffMenu.cpp: At global scope:
+../github/src/presentation/fees/TariffMenu.cpp:29:2: error: expected ‘}’ at end of input
+   29 | }
+      |  ^
+../github/src/presentation/fees/TariffMenu.cpp:4:21: note: to match this ‘{’
+    4 | namespace logistics {
+      |                     ^
+cc1plus: all warnings being treated as errors
+../github/src/presentation/import/ImportMenu.cpp:9:42: error: missing terminating " character [-Werror]
+    9 |         output << report.getMessage() << "
+      |                                          ^
+../github/src/presentation/import/ImportMenu.cpp:9:42: error: missing terminating " character
+../github/src/presentation/import/ImportMenu.cpp:10:37: error: missing terminating " character [-Werror]
+   10 | Doc: " << c.totalRows << ", hop le: "
+      |                                     ^
+../github/src/presentation/import/ImportMenu.cpp:10:37: error: missing terminating " character
+../github/src/presentation/import/ImportMenu.cpp:11:99: error: missing terminating ' character [-Werror]
+   11 |                << c.validRows << ", loi: " << c.invalidRows << ", da nhap: " << c.importedRows << '
+      |                                                                                                   ^
+../github/src/presentation/import/ImportMenu.cpp:11:99: error: missing terminating ' character
+../github/src/presentation/import/ImportMenu.cpp:12:1: error: missing terminating ' character [-Werror]
+   12 | ';
+      | ^
+../github/src/presentation/import/ImportMenu.cpp:12:1: error: missing terminating ' character
+   12 | ';
+      | ^~
+../github/src/presentation/import/ImportMenu.cpp:16:91: error: missing terminating ' character [-Werror]
+   16 |                        row.status == ImportRowStatus::Imported ? "da nhap" : "hop le") << '
+      |                                                                                           ^
+../github/src/presentation/import/ImportMenu.cpp:16:91: error: missing terminating ' character
+../github/src/presentation/import/ImportMenu.cpp:17:1: error: missing terminating ' character [-Werror]
+   17 | ';
+      | ^
+../github/src/presentation/import/ImportMenu.cpp:17:1: error: missing terminating ' character
+   17 | ';
+      | ^~
+../github/src/presentation/import/ImportMenu.cpp:19:84: error: missing terminating ' character [-Werror]
+   19 |             output << "Dong " << e.line << " [" << e.field << "]: " << e.reason << '
+      |                                                                                    ^
+../github/src/presentation/import/ImportMenu.cpp:19:84: error: missing terminating ' character
+../github/src/presentation/import/ImportMenu.cpp:20:1: error: missing terminating ' character [-Werror]
+   20 | ';
+      | ^
+../github/src/presentation/import/ImportMenu.cpp:20:1: error: missing terminating ' character
+   20 | ';
+      | ^~
+../github/src/presentation/import/ImportMenu.cpp:22:15: error: missing terminating " character [-Werror]
+   22 |     output << "1. Container
+      |               ^
+../github/src/presentation/import/ImportMenu.cpp:22:15: error: missing terminating " character
+   22 |     output << "1. Container
+      |               ^~~~~~~~~~~~~
+../github/src/presentation/import/ImportMenu.cpp:24:11: error: missing terminating " character [-Werror]
+   24 | Lua chon: ";
+      |           ^
+../github/src/presentation/import/ImportMenu.cpp:24:11: error: missing terminating " character
+   24 | Lua chon: ";
+      |           ^~
+../github/src/presentation/import/ImportMenu.cpp: In lambda function:
+../github/src/presentation/import/ImportMenu.cpp:10:1: error: ‘Doc’ was not declared in this scope
+   10 | Doc: " << c.totalRows << ", hop le: "
+      | ^~~
+../github/src/presentation/import/ImportMenu.cpp: In member function ‘void logistics::ImportMenu::run(const std::string&, std::istream&, std::ostream&)’:
+../github/src/presentation/import/ImportMenu.cpp:23:3: error: expected ‘;’ before ‘Booking’
+   23 | 2. Booking
+      |   ^~~~~~~~
+      |   ;
+../github/src/presentation/import/ImportMenu.cpp:26:30: error: ‘choice’ was not declared in this scope
+   26 |     if (!std::getline(input, choice) || (choice != "1" && choice != "2")) return;
+      |                              ^~~~~~
+../github/src/presentation/import/ImportMenu.cpp:28:30: error: ‘path’ was not declared in this scope
+   28 |     if (!std::getline(input, path)) return;
+      |                              ^~~~
+../github/src/presentation/import/ImportMenu.cpp:30:9: error: ‘choice’ was not declared in this scope
+   30 |         choice == "1" ? ImportKind::Container : ImportKind::Booking, path);
+      |         ^~~~~~
+../github/src/presentation/import/ImportMenu.cpp:30:70: error: ‘path’ was not declared in this scope
+   30 |         choice == "1" ? ImportKind::Container : ImportKind::Booking, path);
+      |                                                                      ^~~~
+../github/src/presentation/import/ImportMenu.cpp:34:25: error: ‘confirm’ was not declared in this scope
+   34 |     std::getline(input, confirm);
+      |                         ^~~~~~~
+cc1plus: all warnings being treated as errors
+In file included from RunTests.cpp:1:
+TestSupport.h:7:38: error: missing terminating ' character [-Werror]
+    7 |     std::cout << "PASS: " << name << '
+      |                                      ^
+TestSupport.h:7:38: error: missing terminating ' character
+TestSupport.h:8:1: error: missing terminating ' character [-Werror]
+    8 | ';
+      | ^
+TestSupport.h:8:1: error: missing terminating ' character
+    8 | ';
+      | ^~
+RunTests.cpp:12:35: error: missing terminating " character [-Werror]
+   12 |         testMoney(); std::cout << "PASS: Money (normal, negative, overflow, unchanged)
+      |                                   ^
+RunTests.cpp:12:35: error: missing terminating " character
+   12 |         testMoney(); std::cout << "PASS: Money (normal, negative, overflow, unchanged)
+      |                                   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+RunTests.cpp:13:1: error: missing terminating " character [-Werror]
+   13 | ";
+      | ^
+RunTests.cpp:13:1: error: missing terminating " character
+   13 | ";
+      | ^~
+RunTests.cpp:14:40: error: missing terminating " character [-Werror]
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |                                        ^
+RunTests.cpp:14:40: error: missing terminating " character
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |                                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+RunTests.cpp:15:1: error: missing terminating " character [-Werror]
+   15 | ";
+      | ^
+RunTests.cpp:15:1: error: missing terminating " character
+   15 | ";
+      | ^~
+RunTests.cpp:16:36: error: missing terminating " character [-Werror]
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |                                    ^
+RunTests.cpp:16:36: error: missing terminating " character
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |                                    ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+RunTests.cpp:17:1: error: missing terminating " character [-Werror]
+   17 | ";
+      | ^
+RunTests.cpp:17:1: error: missing terminating " character
+   17 | ";
+      | ^~
+RunTests.cpp:18:42: error: missing terminating " character [-Werror]
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |                                          ^
+RunTests.cpp:18:42: error: missing terminating " character
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |                                          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+RunTests.cpp:19:1: error: missing terminating " character [-Werror]
+   19 | ";
+      | ^
+RunTests.cpp:19:1: error: missing terminating " character
+   19 | ";
+      | ^~
+RunTests.cpp:20:46: error: missing terminating " character [-Werror]
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |                                              ^
+RunTests.cpp:20:46: error: missing terminating " character
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |                                              ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+RunTests.cpp:21:1: error: missing terminating " character [-Werror]
+   21 | ";
+      | ^
+RunTests.cpp:21:1: error: missing terminating " character
+   21 | ";
+      | ^~
+RunTests.cpp:23:22: error: missing terminating " character [-Werror]
+   23 |         std::cout << "ALL TESTS PASSED (draft inter-module contracts)
+      |                      ^
+RunTests.cpp:23:22: error: missing terminating " character
+   23 |         std::cout << "ALL TESTS PASSED (draft inter-module contracts)
+      |                      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+RunTests.cpp:24:1: error: missing terminating " character [-Werror]
+   24 | ";
+      | ^
+RunTests.cpp:24:1: error: missing terminating " character
+   24 | ";
+      | ^~
+RunTests.cpp:25:68: error: missing terminating ' character [-Werror]
+   25 |     } catch (const std::exception& ex) { std::cerr << ex.what() << '
+      |                                                                    ^
+RunTests.cpp:25:68: error: missing terminating ' character
+RunTests.cpp:26:1: error: missing terminating ' character [-Werror]
+   26 | '; return 1; }
+      | ^
+RunTests.cpp:26:1: error: missing terminating ' character
+   26 | '; return 1; }
+      | ^~~~~~~~~~~~~~
+TestSupport.h: In function ‘void check(bool, const std::string&)’:
+TestSupport.h:9:1: error: expected primary-expression before ‘}’ token
+    9 | }
+      | ^
+RunTests.cpp: In function ‘int main(int, char**)’:
+RunTests.cpp:12:32: error: no match for ‘operator<<’ (operand types are ‘std::ostream’ {aka ‘std::basic_ostream<char>’} and ‘void’)
+   12 |         testMoney(); std::cout << "PASS: Money (normal, negative, overflow, unchanged)
+      |                      ~~~~~~~~~ ^~
+      |                           |
+      |                           std::ostream {aka std::basic_ostream<char>}
+   13 | ";
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |         ~~~~~~~~~~~~~~~~        
+      |                       |
+      |                       void
+In file included from /usr/include/c++/14/iostream:41,
+                 from TestSupport.h:2:
+/usr/include/c++/14/ostream:116:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(__ostream_type& (*)(__ostream_type&)) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  116 |       operator<<(__ostream_type& (*__pf)(__ostream_type&))
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:116:36: note:   no known conversion for argument 1 from ‘void’ to ‘std::basic_ostream<char>::__ostream_type& (*)(std::basic_ostream<char>::__ostream_type&)’ {aka ‘std::basic_ostream<char>& (*)(std::basic_ostream<char>&)’}
+  116 |       operator<<(__ostream_type& (*__pf)(__ostream_type&))
+      |                  ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/ostream:125:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(__ios_type& (*)(__ios_type&)) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>; __ios_type = std::basic_ios<char>]’
+  125 |       operator<<(__ios_type& (*__pf)(__ios_type&))
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:125:32: note:   no known conversion for argument 1 from ‘void’ to ‘std::basic_ostream<char>::__ios_type& (*)(std::basic_ostream<char>::__ios_type&)’ {aka ‘std::basic_ios<char>& (*)(std::basic_ios<char>&)’}
+  125 |       operator<<(__ios_type& (*__pf)(__ios_type&))
+      |                  ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/ostream:135:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(std::ios_base& (*)(std::ios_base&)) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  135 |       operator<<(ios_base& (*__pf) (ios_base&))
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:135:30: note:   no known conversion for argument 1 from ‘void’ to ‘std::ios_base& (*)(std::ios_base&)’
+  135 |       operator<<(ios_base& (*__pf) (ios_base&))
+      |                  ~~~~~~~~~~~~^~~~~~~~~~~~~~~~~
+/usr/include/c++/14/ostream:174:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(long int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  174 |       operator<<(long __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:174:23: note:   no known conversion for argument 1 from ‘void’ to ‘long int’
+  174 |       operator<<(long __n)
+      |                  ~~~~~^~~
+/usr/include/c++/14/ostream:178:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(long unsigned int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  178 |       operator<<(unsigned long __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:178:32: note:   no known conversion for argument 1 from ‘void’ to ‘long unsigned int’
+  178 |       operator<<(unsigned long __n)
+      |                  ~~~~~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:182:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(bool) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  182 |       operator<<(bool __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:182:23: note:   no known conversion for argument 1 from ‘void’ to ‘bool’
+  182 |       operator<<(bool __n)
+      |                  ~~~~~^~~
+In file included from /usr/include/c++/14/ostream:1022:
+/usr/include/c++/14/bits/ostream.tcc:96:5: note: candidate: ‘std::basic_ostream<_CharT, _Traits>& std::basic_ostream<_CharT, _Traits>::operator<<(short int) [with _CharT = char; _Traits = std::char_traits<char>]’
+   96 |     basic_ostream<_CharT, _Traits>::
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/bits/ostream.tcc:97:22: note:   no known conversion for argument 1 from ‘void’ to ‘short int’
+   97 |     operator<<(short __n)
+      |                ~~~~~~^~~
+/usr/include/c++/14/ostream:189:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(short unsigned int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  189 |       operator<<(unsigned short __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:189:33: note:   no known conversion for argument 1 from ‘void’ to ‘short unsigned int’
+  189 |       operator<<(unsigned short __n)
+      |                  ~~~~~~~~~~~~~~~^~~
+/usr/include/c++/14/bits/ostream.tcc:110:5: note: candidate: ‘std::basic_ostream<_CharT, _Traits>& std::basic_ostream<_CharT, _Traits>::operator<<(int) [with _CharT = char; _Traits = std::char_traits<char>]’
+  110 |     basic_ostream<_CharT, _Traits>::
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/bits/ostream.tcc:111:20: note:   no known conversion for argument 1 from ‘void’ to ‘int’
+  111 |     operator<<(int __n)
+      |                ~~~~^~~
+/usr/include/c++/14/ostream:200:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(unsigned int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  200 |       operator<<(unsigned int __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:200:31: note:   no known conversion for argument 1 from ‘void’ to ‘unsigned int’
+  200 |       operator<<(unsigned int __n)
+      |                  ~~~~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:211:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(long long int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  211 |       operator<<(long long __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:211:28: note:   no known conversion for argument 1 from ‘void’ to ‘long long int’
+  211 |       operator<<(long long __n)
+      |                  ~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:215:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(long long unsigned int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  215 |       operator<<(unsigned long long __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:215:37: note:   no known conversion for argument 1 from ‘void’ to ‘long long unsigned int’
+  215 |       operator<<(unsigned long long __n)
+      |                  ~~~~~~~~~~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:231:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(double) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  231 |       operator<<(double __f)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:231:25: note:   no known conversion for argument 1 from ‘void’ to ‘double’
+  231 |       operator<<(double __f)
+      |                  ~~~~~~~^~~
+/usr/include/c++/14/ostream:235:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(float) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  235 |       operator<<(float __f)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:235:24: note:   no known conversion for argument 1 from ‘void’ to ‘float’
+  235 |       operator<<(float __f)
+      |                  ~~~~~~^~~
+/usr/include/c++/14/ostream:243:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(long double) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  243 |       operator<<(long double __f)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:243:30: note:   no known conversion for argument 1 from ‘void’ to ‘long double’
+  243 |       operator<<(long double __f)
+      |                  ~~~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:301:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(const void*) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  301 |       operator<<(const void* __p)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:301:30: note:   no known conversion for argument 1 from ‘void’ to ‘const void*’
+  301 |       operator<<(const void* __p)
+      |                  ~~~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:306:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(std::nullptr_t) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>; std::nullptr_t = std::nullptr_t]’
+  306 |       operator<<(nullptr_t)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:306:18: note:   no known conversion for argument 1 from ‘void’ to ‘std::nullptr_t’
+  306 |       operator<<(nullptr_t)
+      |                  ^~~~~~~~~
+/usr/include/c++/14/bits/ostream.tcc:124:5: note: candidate: ‘std::basic_ostream<_CharT, _Traits>& std::basic_ostream<_CharT, _Traits>::operator<<(__streambuf_type*) [with _CharT = char; _Traits = std::char_traits<char>; __streambuf_type = std::basic_streambuf<char>]’
+  124 |     basic_ostream<_CharT, _Traits>::
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/bits/ostream.tcc:125:34: note:   no known conversion for argument 1 from ‘void’ to ‘std::basic_ostream<char>::__streambuf_type*’ {aka ‘std::basic_streambuf<char>*’}
+  125 |     operator<<(__streambuf_type* __sbin)
+      |                ~~~~~~~~~~~~~~~~~~^~~~~~
+In file included from /usr/include/c++/14/bits/basic_string.h:47,
+                 from /usr/include/c++/14/string:54,
+                 from /usr/include/c++/14/bits/locale_classes.h:40,
+                 from /usr/include/c++/14/bits/ios_base.h:41,
+                 from /usr/include/c++/14/ios:44,
+                 from /usr/include/c++/14/ostream:40:
+/usr/include/c++/14/string_view:763:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, basic_string_view<_CharT, _Traits>)’
+  763 |     operator<<(basic_ostream<_CharT, _Traits>& __os,
+      |     ^~~~~~~~
+/usr/include/c++/14/string_view:763:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:14:24: note:   mismatched types ‘std::basic_string_view<_CharT, _Traits>’ and ‘void’
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |                        ^
+/usr/include/c++/14/bits/basic_string.h:4077:5: note: candidate: ‘template<class _CharT, class _Traits, class _Alloc> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, const __cxx11::basic_string<_CharT, _Traits, _Allocator>&)’
+ 4077 |     operator<<(basic_ostream<_CharT, _Traits>& __os,
+      |     ^~~~~~~~
+/usr/include/c++/14/bits/basic_string.h:4077:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:14:24: note:   mismatched types ‘const std::__cxx11::basic_string<_CharT, _Traits, _Allocator>’ and ‘void’
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |                        ^
+In file included from /usr/include/c++/14/bits/memory_resource.h:38,
+                 from /usr/include/c++/14/string:68:
+/usr/include/c++/14/cstddef:125:5: note: candidate: ‘template<class _IntegerType> constexpr std::__byte_op_t<_IntegerType> std::operator<<(byte, _IntegerType)’
+  125 |     operator<<(byte __b, _IntegerType __shift) noexcept
+      |     ^~~~~~~~
+/usr/include/c++/14/cstddef:125:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:12:27: note:   cannot convert ‘std::cout’ (type ‘std::ostream’ {aka ‘std::basic_ostream<char>’}) to type ‘std::byte’
+   12 |         testMoney(); std::cout << "PASS: Money (normal, negative, overflow, unchanged)
+      |                      ~~~~~^~~~
+In file included from /usr/include/c++/14/bits/ios_base.h:46:
+/usr/include/c++/14/system_error:339:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, const error_code&)’
+  339 |     operator<<(basic_ostream<_CharT, _Traits>& __os, const error_code& __e)
+      |     ^~~~~~~~
+/usr/include/c++/14/system_error:339:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:14:23: note:   cannot convert ‘testDemDetTier()’ (type ‘void’) to type ‘const std::error_code&’
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |         ~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:563:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _CharT)’
+  563 |     operator<<(basic_ostream<_CharT, _Traits>& __out, _CharT __c)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:563:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:14:24: note:   deduced conflicting types for parameter ‘_CharT’ (‘char’ and ‘void’)
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |                        ^
+/usr/include/c++/14/ostream:573:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, char)’
+  573 |     operator<<(basic_ostream<_CharT, _Traits>& __out, char __c)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:573:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:14:23: note:   cannot convert ‘testDemDetTier()’ (type ‘void’) to type ‘char’
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |         ~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:579:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, char)’
+  579 |     operator<<(basic_ostream<char, _Traits>& __out, char __c)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:579:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:14:23: note:   cannot convert ‘testDemDetTier()’ (type ‘void’) to type ‘char’
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |         ~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:590:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, signed char)’
+  590 |     operator<<(basic_ostream<char, _Traits>& __out, signed char __c)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:590:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:14:23: note:   cannot convert ‘testDemDetTier()’ (type ‘void’) to type ‘signed char’
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |         ~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:595:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, unsigned char)’
+  595 |     operator<<(basic_ostream<char, _Traits>& __out, unsigned char __c)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:595:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:14:23: note:   cannot convert ‘testDemDetTier()’ (type ‘void’) to type ‘unsigned char’
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |         ~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:654:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, const _CharT*)’
+  654 |     operator<<(basic_ostream<_CharT, _Traits>& __out, const _CharT* __s)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:654:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:14:24: note:   mismatched types ‘const _CharT*’ and ‘void’
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |                        ^
+/usr/include/c++/14/bits/ostream.tcc:307:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, const char*)’
+  307 |     operator<<(basic_ostream<_CharT, _Traits>& __out, const char* __s)
+      |     ^~~~~~~~
+/usr/include/c++/14/bits/ostream.tcc:307:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:14:23: note:   cannot convert ‘testDemDetTier()’ (type ‘void’) to type ‘const char*’
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |         ~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:671:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, const char*)’
+  671 |     operator<<(basic_ostream<char, _Traits>& __out, const char* __s)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:671:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:14:23: note:   cannot convert ‘testDemDetTier()’ (type ‘void’) to type ‘const char*’
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |         ~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:684:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, const signed char*)’
+  684 |     operator<<(basic_ostream<char, _Traits>& __out, const signed char* __s)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:684:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:14:23: note:   cannot convert ‘testDemDetTier()’ (type ‘void’) to type ‘const signed char*’
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |         ~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:689:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, const unsigned char*)’
+  689 |     operator<<(basic_ostream<char, _Traits>& __out, const unsigned char* __s)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:689:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:14:23: note:   cannot convert ‘testDemDetTier()’ (type ‘void’) to type ‘const unsigned char*’
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |         ~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:810:5: note: candidate: ‘template<class _Ostream, class _Tp> _Ostream&& std::operator<<(_Ostream&&, const _Tp&)’
+  810 |     operator<<(_Ostream&& __os, const _Tp& __x)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:810:5: note:   template argument deduction/substitution failed:
+/usr/include/c++/14/ostream: In substitution of ‘template<class _Ostream, class _Tp> _Ostream&& std::operator<<(_Ostream&&, const _Tp&) [with _Ostream = std::basic_ostream<char>&; _Tp = void]’:
+RunTests.cpp:14:24:   required from here
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |                        ^
+/usr/include/c++/14/ostream:810:5: error: no type named ‘type’ in ‘struct std::enable_if<false, void>’
+  810 |     operator<<(_Ostream&& __os, const _Tp& __x)
+      |     ^~~~~~~~
+In file included from /usr/include/c++/14/bits/fs_path.h:38,
+                 from /usr/include/c++/14/filesystem:52,
+                 from RunTests.cpp:2:
+/usr/include/c++/14/iomanip:84:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Resetiosflags)’
+   84 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Resetiosflags __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:84:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:14:23: note:   cannot convert ‘testDemDetTier()’ (type ‘void’) to type ‘std::_Resetiosflags’
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |         ~~~~~~~~~~~~~~^~
+/usr/include/c++/14/iomanip:114:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Setiosflags)’
+  114 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Setiosflags __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:114:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:14:23: note:   cannot convert ‘testDemDetTier()’ (type ‘void’) to type ‘std::_Setiosflags’
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |         ~~~~~~~~~~~~~~^~
+/usr/include/c++/14/iomanip:148:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Setbase)’
+  148 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Setbase __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:148:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:14:23: note:   cannot convert ‘testDemDetTier()’ (type ‘void’) to type ‘std::_Setbase’
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |         ~~~~~~~~~~~~~~^~
+/usr/include/c++/14/iomanip:185:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Setfill<_CharT>)’
+  185 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Setfill<_CharT> __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:185:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:14:24: note:   mismatched types ‘std::_Setfill<_CharT>’ and ‘void’
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |                        ^
+/usr/include/c++/14/iomanip:215:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Setprecision)’
+  215 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Setprecision __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:215:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:14:23: note:   cannot convert ‘testDemDetTier()’ (type ‘void’) to type ‘std::_Setprecision’
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |         ~~~~~~~~~~~~~~^~
+/usr/include/c++/14/iomanip:245:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Setw)’
+  245 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Setw __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:245:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:14:23: note:   cannot convert ‘testDemDetTier()’ (type ‘void’) to type ‘std::_Setw’
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |         ~~~~~~~~~~~~~~^~
+/usr/include/c++/14/iomanip:318:5: note: candidate: ‘template<class _CharT, class _Traits, class _MoneyT> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Put_money<_MoneyT>)’
+  318 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Put_money<_MoneyT> __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:318:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:14:24: note:   mismatched types ‘std::_Put_money<_MoneyT>’ and ‘void’
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |                        ^
+/usr/include/c++/14/iomanip:370:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Put_time<_CharT>)’
+  370 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Put_time<_CharT> __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:370:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:14:24: note:   mismatched types ‘std::_Put_time<_CharT>’ and ‘void’
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |                        ^
+In file included from /usr/include/c++/14/bits/fs_path.h:46:
+/usr/include/c++/14/bits/shared_ptr.h:70:5: note: candidate: ‘template<class _Ch, class _Tr, class _Tp, __gnu_cxx::_Lock_policy _Lp> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, const __shared_ptr<_Tp, _Lp>&)’
+   70 |     operator<<(std::basic_ostream<_Ch, _Tr>& __os,
+      |     ^~~~~~~~
+/usr/include/c++/14/bits/shared_ptr.h:70:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:14:24: note:   mismatched types ‘const std::__shared_ptr<_Tp, _Lp>’ and ‘void’
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |                        ^
+RunTests.cpp:14:37: error: no match for ‘operator<<’ (operand types are ‘std::ostream’ {aka ‘std::basic_ostream<char>’} and ‘void’)
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |                           ~~~~~~~~~ ^~
+      |                                |
+      |                                std::ostream {aka std::basic_ostream<char>}
+   15 | ";
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |         ~~~~~~~~~~~~                 
+      |                   |
+      |                   void
+/usr/include/c++/14/ostream:116:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(__ostream_type& (*)(__ostream_type&)) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  116 |       operator<<(__ostream_type& (*__pf)(__ostream_type&))
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:116:36: note:   no known conversion for argument 1 from ‘void’ to ‘std::basic_ostream<char>::__ostream_type& (*)(std::basic_ostream<char>::__ostream_type&)’ {aka ‘std::basic_ostream<char>& (*)(std::basic_ostream<char>&)’}
+  116 |       operator<<(__ostream_type& (*__pf)(__ostream_type&))
+      |                  ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/ostream:125:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(__ios_type& (*)(__ios_type&)) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>; __ios_type = std::basic_ios<char>]’
+  125 |       operator<<(__ios_type& (*__pf)(__ios_type&))
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:125:32: note:   no known conversion for argument 1 from ‘void’ to ‘std::basic_ostream<char>::__ios_type& (*)(std::basic_ostream<char>::__ios_type&)’ {aka ‘std::basic_ios<char>& (*)(std::basic_ios<char>&)’}
+  125 |       operator<<(__ios_type& (*__pf)(__ios_type&))
+      |                  ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/ostream:135:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(std::ios_base& (*)(std::ios_base&)) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  135 |       operator<<(ios_base& (*__pf) (ios_base&))
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:135:30: note:   no known conversion for argument 1 from ‘void’ to ‘std::ios_base& (*)(std::ios_base&)’
+  135 |       operator<<(ios_base& (*__pf) (ios_base&))
+      |                  ~~~~~~~~~~~~^~~~~~~~~~~~~~~~~
+/usr/include/c++/14/ostream:174:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(long int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  174 |       operator<<(long __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:174:23: note:   no known conversion for argument 1 from ‘void’ to ‘long int’
+  174 |       operator<<(long __n)
+      |                  ~~~~~^~~
+/usr/include/c++/14/ostream:178:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(long unsigned int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  178 |       operator<<(unsigned long __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:178:32: note:   no known conversion for argument 1 from ‘void’ to ‘long unsigned int’
+  178 |       operator<<(unsigned long __n)
+      |                  ~~~~~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:182:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(bool) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  182 |       operator<<(bool __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:182:23: note:   no known conversion for argument 1 from ‘void’ to ‘bool’
+  182 |       operator<<(bool __n)
+      |                  ~~~~~^~~
+/usr/include/c++/14/bits/ostream.tcc:96:5: note: candidate: ‘std::basic_ostream<_CharT, _Traits>& std::basic_ostream<_CharT, _Traits>::operator<<(short int) [with _CharT = char; _Traits = std::char_traits<char>]’
+   96 |     basic_ostream<_CharT, _Traits>::
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/bits/ostream.tcc:97:22: note:   no known conversion for argument 1 from ‘void’ to ‘short int’
+   97 |     operator<<(short __n)
+      |                ~~~~~~^~~
+/usr/include/c++/14/ostream:189:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(short unsigned int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  189 |       operator<<(unsigned short __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:189:33: note:   no known conversion for argument 1 from ‘void’ to ‘short unsigned int’
+  189 |       operator<<(unsigned short __n)
+      |                  ~~~~~~~~~~~~~~~^~~
+/usr/include/c++/14/bits/ostream.tcc:110:5: note: candidate: ‘std::basic_ostream<_CharT, _Traits>& std::basic_ostream<_CharT, _Traits>::operator<<(int) [with _CharT = char; _Traits = std::char_traits<char>]’
+  110 |     basic_ostream<_CharT, _Traits>::
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/bits/ostream.tcc:111:20: note:   no known conversion for argument 1 from ‘void’ to ‘int’
+  111 |     operator<<(int __n)
+      |                ~~~~^~~
+/usr/include/c++/14/ostream:200:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(unsigned int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  200 |       operator<<(unsigned int __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:200:31: note:   no known conversion for argument 1 from ‘void’ to ‘unsigned int’
+  200 |       operator<<(unsigned int __n)
+      |                  ~~~~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:211:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(long long int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  211 |       operator<<(long long __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:211:28: note:   no known conversion for argument 1 from ‘void’ to ‘long long int’
+  211 |       operator<<(long long __n)
+      |                  ~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:215:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(long long unsigned int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  215 |       operator<<(unsigned long long __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:215:37: note:   no known conversion for argument 1 from ‘void’ to ‘long long unsigned int’
+  215 |       operator<<(unsigned long long __n)
+      |                  ~~~~~~~~~~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:231:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(double) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  231 |       operator<<(double __f)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:231:25: note:   no known conversion for argument 1 from ‘void’ to ‘double’
+  231 |       operator<<(double __f)
+      |                  ~~~~~~~^~~
+/usr/include/c++/14/ostream:235:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(float) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  235 |       operator<<(float __f)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:235:24: note:   no known conversion for argument 1 from ‘void’ to ‘float’
+  235 |       operator<<(float __f)
+      |                  ~~~~~~^~~
+/usr/include/c++/14/ostream:243:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(long double) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  243 |       operator<<(long double __f)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:243:30: note:   no known conversion for argument 1 from ‘void’ to ‘long double’
+  243 |       operator<<(long double __f)
+      |                  ~~~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:301:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(const void*) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  301 |       operator<<(const void* __p)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:301:30: note:   no known conversion for argument 1 from ‘void’ to ‘const void*’
+  301 |       operator<<(const void* __p)
+      |                  ~~~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:306:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(std::nullptr_t) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>; std::nullptr_t = std::nullptr_t]’
+  306 |       operator<<(nullptr_t)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:306:18: note:   no known conversion for argument 1 from ‘void’ to ‘std::nullptr_t’
+  306 |       operator<<(nullptr_t)
+      |                  ^~~~~~~~~
+/usr/include/c++/14/bits/ostream.tcc:124:5: note: candidate: ‘std::basic_ostream<_CharT, _Traits>& std::basic_ostream<_CharT, _Traits>::operator<<(__streambuf_type*) [with _CharT = char; _Traits = std::char_traits<char>; __streambuf_type = std::basic_streambuf<char>]’
+  124 |     basic_ostream<_CharT, _Traits>::
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/bits/ostream.tcc:125:34: note:   no known conversion for argument 1 from ‘void’ to ‘std::basic_ostream<char>::__streambuf_type*’ {aka ‘std::basic_streambuf<char>*’}
+  125 |     operator<<(__streambuf_type* __sbin)
+      |                ~~~~~~~~~~~~~~~~~~^~~~~~
+/usr/include/c++/14/string_view:763:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, basic_string_view<_CharT, _Traits>)’
+  763 |     operator<<(basic_ostream<_CharT, _Traits>& __os,
+      |     ^~~~~~~~
+/usr/include/c++/14/string_view:763:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:16:20: note:   mismatched types ‘std::basic_string_view<_CharT, _Traits>’ and ‘void’
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |                    ^
+/usr/include/c++/14/bits/basic_string.h:4077:5: note: candidate: ‘template<class _CharT, class _Traits, class _Alloc> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, const __cxx11::basic_string<_CharT, _Traits, _Allocator>&)’
+ 4077 |     operator<<(basic_ostream<_CharT, _Traits>& __os,
+      |     ^~~~~~~~
+/usr/include/c++/14/bits/basic_string.h:4077:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:16:20: note:   mismatched types ‘const std::__cxx11::basic_string<_CharT, _Traits, _Allocator>’ and ‘void’
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |                    ^
+/usr/include/c++/14/cstddef:125:5: note: candidate: ‘template<class _IntegerType> constexpr std::__byte_op_t<_IntegerType> std::operator<<(byte, _IntegerType)’
+  125 |     operator<<(byte __b, _IntegerType __shift) noexcept
+      |     ^~~~~~~~
+/usr/include/c++/14/cstddef:125:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:14:32: note:   cannot convert ‘std::cout’ (type ‘std::ostream’ {aka ‘std::basic_ostream<char>’}) to type ‘std::byte’
+   14 |         testDemDetTier(); std::cout << "PASS: DemDetTier (boundaries and invalid tier)
+      |                           ~~~~~^~~~
+/usr/include/c++/14/system_error:339:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, const error_code&)’
+  339 |     operator<<(basic_ostream<_CharT, _Traits>& __os, const error_code& __e)
+      |     ^~~~~~~~
+/usr/include/c++/14/system_error:339:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:16:19: note:   cannot convert ‘testTariff()’ (type ‘void’) to type ‘const std::error_code&’
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |         ~~~~~~~~~~^~
+/usr/include/c++/14/ostream:563:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _CharT)’
+  563 |     operator<<(basic_ostream<_CharT, _Traits>& __out, _CharT __c)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:563:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:16:20: note:   deduced conflicting types for parameter ‘_CharT’ (‘char’ and ‘void’)
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |                    ^
+/usr/include/c++/14/ostream:573:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, char)’
+  573 |     operator<<(basic_ostream<_CharT, _Traits>& __out, char __c)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:573:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:16:19: note:   cannot convert ‘testTariff()’ (type ‘void’) to type ‘char’
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |         ~~~~~~~~~~^~
+/usr/include/c++/14/ostream:579:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, char)’
+  579 |     operator<<(basic_ostream<char, _Traits>& __out, char __c)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:579:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:16:19: note:   cannot convert ‘testTariff()’ (type ‘void’) to type ‘char’
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |         ~~~~~~~~~~^~
+/usr/include/c++/14/ostream:590:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, signed char)’
+  590 |     operator<<(basic_ostream<char, _Traits>& __out, signed char __c)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:590:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:16:19: note:   cannot convert ‘testTariff()’ (type ‘void’) to type ‘signed char’
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |         ~~~~~~~~~~^~
+/usr/include/c++/14/ostream:595:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, unsigned char)’
+  595 |     operator<<(basic_ostream<char, _Traits>& __out, unsigned char __c)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:595:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:16:19: note:   cannot convert ‘testTariff()’ (type ‘void’) to type ‘unsigned char’
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |         ~~~~~~~~~~^~
+/usr/include/c++/14/ostream:654:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, const _CharT*)’
+  654 |     operator<<(basic_ostream<_CharT, _Traits>& __out, const _CharT* __s)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:654:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:16:20: note:   mismatched types ‘const _CharT*’ and ‘void’
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |                    ^
+/usr/include/c++/14/bits/ostream.tcc:307:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, const char*)’
+  307 |     operator<<(basic_ostream<_CharT, _Traits>& __out, const char* __s)
+      |     ^~~~~~~~
+/usr/include/c++/14/bits/ostream.tcc:307:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:16:19: note:   cannot convert ‘testTariff()’ (type ‘void’) to type ‘const char*’
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |         ~~~~~~~~~~^~
+/usr/include/c++/14/ostream:671:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, const char*)’
+  671 |     operator<<(basic_ostream<char, _Traits>& __out, const char* __s)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:671:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:16:19: note:   cannot convert ‘testTariff()’ (type ‘void’) to type ‘const char*’
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |         ~~~~~~~~~~^~
+/usr/include/c++/14/ostream:684:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, const signed char*)’
+  684 |     operator<<(basic_ostream<char, _Traits>& __out, const signed char* __s)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:684:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:16:19: note:   cannot convert ‘testTariff()’ (type ‘void’) to type ‘const signed char*’
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |         ~~~~~~~~~~^~
+/usr/include/c++/14/ostream:689:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, const unsigned char*)’
+  689 |     operator<<(basic_ostream<char, _Traits>& __out, const unsigned char* __s)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:689:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:16:19: note:   cannot convert ‘testTariff()’ (type ‘void’) to type ‘const unsigned char*’
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |         ~~~~~~~~~~^~
+/usr/include/c++/14/ostream:810:5: note: candidate: ‘template<class _Ostream, class _Tp> _Ostream&& std::operator<<(_Ostream&&, const _Tp&)’
+  810 |     operator<<(_Ostream&& __os, const _Tp& __x)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:810:5: note:   template argument deduction/substitution failed:
+/usr/include/c++/14/ostream: In substitution of ‘template<class _Ostream, class _Tp> _Ostream&& std::operator<<(_Ostream&&, const _Tp&) [with _Ostream = std::basic_ostream<char>&; _Tp = void]’:
+RunTests.cpp:16:20:   required from here
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |                    ^
+/usr/include/c++/14/ostream:810:5: error: no type named ‘type’ in ‘struct std::enable_if<false, void>’
+  810 |     operator<<(_Ostream&& __os, const _Tp& __x)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:84:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Resetiosflags)’
+   84 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Resetiosflags __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:84:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:16:19: note:   cannot convert ‘testTariff()’ (type ‘void’) to type ‘std::_Resetiosflags’
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |         ~~~~~~~~~~^~
+/usr/include/c++/14/iomanip:114:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Setiosflags)’
+  114 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Setiosflags __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:114:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:16:19: note:   cannot convert ‘testTariff()’ (type ‘void’) to type ‘std::_Setiosflags’
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |         ~~~~~~~~~~^~
+/usr/include/c++/14/iomanip:148:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Setbase)’
+  148 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Setbase __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:148:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:16:19: note:   cannot convert ‘testTariff()’ (type ‘void’) to type ‘std::_Setbase’
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |         ~~~~~~~~~~^~
+/usr/include/c++/14/iomanip:185:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Setfill<_CharT>)’
+  185 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Setfill<_CharT> __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:185:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:16:20: note:   mismatched types ‘std::_Setfill<_CharT>’ and ‘void’
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |                    ^
+/usr/include/c++/14/iomanip:215:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Setprecision)’
+  215 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Setprecision __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:215:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:16:19: note:   cannot convert ‘testTariff()’ (type ‘void’) to type ‘std::_Setprecision’
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |         ~~~~~~~~~~^~
+/usr/include/c++/14/iomanip:245:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Setw)’
+  245 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Setw __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:245:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:16:19: note:   cannot convert ‘testTariff()’ (type ‘void’) to type ‘std::_Setw’
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |         ~~~~~~~~~~^~
+/usr/include/c++/14/iomanip:318:5: note: candidate: ‘template<class _CharT, class _Traits, class _MoneyT> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Put_money<_MoneyT>)’
+  318 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Put_money<_MoneyT> __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:318:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:16:20: note:   mismatched types ‘std::_Put_money<_MoneyT>’ and ‘void’
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |                    ^
+/usr/include/c++/14/iomanip:370:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Put_time<_CharT>)’
+  370 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Put_time<_CharT> __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:370:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:16:20: note:   mismatched types ‘std::_Put_time<_CharT>’ and ‘void’
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |                    ^
+/usr/include/c++/14/bits/shared_ptr.h:70:5: note: candidate: ‘template<class _Ch, class _Tr, class _Tp, __gnu_cxx::_Lock_policy _Lp> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, const __shared_ptr<_Tp, _Lp>&)’
+   70 |     operator<<(std::basic_ostream<_Ch, _Tr>& __os,
+      |     ^~~~~~~~
+/usr/include/c++/14/bits/shared_ptr.h:70:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:16:20: note:   mismatched types ‘const std::__shared_ptr<_Tp, _Lp>’ and ‘void’
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |                    ^
+RunTests.cpp:16:33: error: no match for ‘operator<<’ (operand types are ‘std::ostream’ {aka ‘std::basic_ostream<char>’} and ‘void’)
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |                       ~~~~~~~~~ ^~
+      |                            |
+      |                            std::ostream {aka std::basic_ostream<char>}
+   17 | ";
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |         ~~~~~~~~~~~~~~~~~~       
+      |                         |
+      |                         void
+/usr/include/c++/14/ostream:116:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(__ostream_type& (*)(__ostream_type&)) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  116 |       operator<<(__ostream_type& (*__pf)(__ostream_type&))
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:116:36: note:   no known conversion for argument 1 from ‘void’ to ‘std::basic_ostream<char>::__ostream_type& (*)(std::basic_ostream<char>::__ostream_type&)’ {aka ‘std::basic_ostream<char>& (*)(std::basic_ostream<char>&)’}
+  116 |       operator<<(__ostream_type& (*__pf)(__ostream_type&))
+      |                  ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/ostream:125:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(__ios_type& (*)(__ios_type&)) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>; __ios_type = std::basic_ios<char>]’
+  125 |       operator<<(__ios_type& (*__pf)(__ios_type&))
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:125:32: note:   no known conversion for argument 1 from ‘void’ to ‘std::basic_ostream<char>::__ios_type& (*)(std::basic_ostream<char>::__ios_type&)’ {aka ‘std::basic_ios<char>& (*)(std::basic_ios<char>&)’}
+  125 |       operator<<(__ios_type& (*__pf)(__ios_type&))
+      |                  ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/ostream:135:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(std::ios_base& (*)(std::ios_base&)) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  135 |       operator<<(ios_base& (*__pf) (ios_base&))
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:135:30: note:   no known conversion for argument 1 from ‘void’ to ‘std::ios_base& (*)(std::ios_base&)’
+  135 |       operator<<(ios_base& (*__pf) (ios_base&))
+      |                  ~~~~~~~~~~~~^~~~~~~~~~~~~~~~~
+/usr/include/c++/14/ostream:174:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(long int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  174 |       operator<<(long __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:174:23: note:   no known conversion for argument 1 from ‘void’ to ‘long int’
+  174 |       operator<<(long __n)
+      |                  ~~~~~^~~
+/usr/include/c++/14/ostream:178:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(long unsigned int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  178 |       operator<<(unsigned long __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:178:32: note:   no known conversion for argument 1 from ‘void’ to ‘long unsigned int’
+  178 |       operator<<(unsigned long __n)
+      |                  ~~~~~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:182:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(bool) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  182 |       operator<<(bool __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:182:23: note:   no known conversion for argument 1 from ‘void’ to ‘bool’
+  182 |       operator<<(bool __n)
+      |                  ~~~~~^~~
+/usr/include/c++/14/bits/ostream.tcc:96:5: note: candidate: ‘std::basic_ostream<_CharT, _Traits>& std::basic_ostream<_CharT, _Traits>::operator<<(short int) [with _CharT = char; _Traits = std::char_traits<char>]’
+   96 |     basic_ostream<_CharT, _Traits>::
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/bits/ostream.tcc:97:22: note:   no known conversion for argument 1 from ‘void’ to ‘short int’
+   97 |     operator<<(short __n)
+      |                ~~~~~~^~~
+/usr/include/c++/14/ostream:189:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(short unsigned int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  189 |       operator<<(unsigned short __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:189:33: note:   no known conversion for argument 1 from ‘void’ to ‘short unsigned int’
+  189 |       operator<<(unsigned short __n)
+      |                  ~~~~~~~~~~~~~~~^~~
+/usr/include/c++/14/bits/ostream.tcc:110:5: note: candidate: ‘std::basic_ostream<_CharT, _Traits>& std::basic_ostream<_CharT, _Traits>::operator<<(int) [with _CharT = char; _Traits = std::char_traits<char>]’
+  110 |     basic_ostream<_CharT, _Traits>::
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/bits/ostream.tcc:111:20: note:   no known conversion for argument 1 from ‘void’ to ‘int’
+  111 |     operator<<(int __n)
+      |                ~~~~^~~
+/usr/include/c++/14/ostream:200:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(unsigned int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  200 |       operator<<(unsigned int __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:200:31: note:   no known conversion for argument 1 from ‘void’ to ‘unsigned int’
+  200 |       operator<<(unsigned int __n)
+      |                  ~~~~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:211:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(long long int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  211 |       operator<<(long long __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:211:28: note:   no known conversion for argument 1 from ‘void’ to ‘long long int’
+  211 |       operator<<(long long __n)
+      |                  ~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:215:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(long long unsigned int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  215 |       operator<<(unsigned long long __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:215:37: note:   no known conversion for argument 1 from ‘void’ to ‘long long unsigned int’
+  215 |       operator<<(unsigned long long __n)
+      |                  ~~~~~~~~~~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:231:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(double) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  231 |       operator<<(double __f)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:231:25: note:   no known conversion for argument 1 from ‘void’ to ‘double’
+  231 |       operator<<(double __f)
+      |                  ~~~~~~~^~~
+/usr/include/c++/14/ostream:235:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(float) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  235 |       operator<<(float __f)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:235:24: note:   no known conversion for argument 1 from ‘void’ to ‘float’
+  235 |       operator<<(float __f)
+      |                  ~~~~~~^~~
+/usr/include/c++/14/ostream:243:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(long double) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  243 |       operator<<(long double __f)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:243:30: note:   no known conversion for argument 1 from ‘void’ to ‘long double’
+  243 |       operator<<(long double __f)
+      |                  ~~~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:301:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(const void*) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  301 |       operator<<(const void* __p)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:301:30: note:   no known conversion for argument 1 from ‘void’ to ‘const void*’
+  301 |       operator<<(const void* __p)
+      |                  ~~~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:306:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(std::nullptr_t) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>; std::nullptr_t = std::nullptr_t]’
+  306 |       operator<<(nullptr_t)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:306:18: note:   no known conversion for argument 1 from ‘void’ to ‘std::nullptr_t’
+  306 |       operator<<(nullptr_t)
+      |                  ^~~~~~~~~
+/usr/include/c++/14/bits/ostream.tcc:124:5: note: candidate: ‘std::basic_ostream<_CharT, _Traits>& std::basic_ostream<_CharT, _Traits>::operator<<(__streambuf_type*) [with _CharT = char; _Traits = std::char_traits<char>; __streambuf_type = std::basic_streambuf<char>]’
+  124 |     basic_ostream<_CharT, _Traits>::
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/bits/ostream.tcc:125:34: note:   no known conversion for argument 1 from ‘void’ to ‘std::basic_ostream<char>::__streambuf_type*’ {aka ‘std::basic_streambuf<char>*’}
+  125 |     operator<<(__streambuf_type* __sbin)
+      |                ~~~~~~~~~~~~~~~~~~^~~~~~
+/usr/include/c++/14/string_view:763:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, basic_string_view<_CharT, _Traits>)’
+  763 |     operator<<(basic_ostream<_CharT, _Traits>& __os,
+      |     ^~~~~~~~
+/usr/include/c++/14/string_view:763:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:18:26: note:   mismatched types ‘std::basic_string_view<_CharT, _Traits>’ and ‘void’
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |                          ^
+/usr/include/c++/14/bits/basic_string.h:4077:5: note: candidate: ‘template<class _CharT, class _Traits, class _Alloc> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, const __cxx11::basic_string<_CharT, _Traits, _Allocator>&)’
+ 4077 |     operator<<(basic_ostream<_CharT, _Traits>& __os,
+      |     ^~~~~~~~
+/usr/include/c++/14/bits/basic_string.h:4077:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:18:26: note:   mismatched types ‘const std::__cxx11::basic_string<_CharT, _Traits, _Allocator>’ and ‘void’
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |                          ^
+/usr/include/c++/14/cstddef:125:5: note: candidate: ‘template<class _IntegerType> constexpr std::__byte_op_t<_IntegerType> std::operator<<(byte, _IntegerType)’
+  125 |     operator<<(byte __b, _IntegerType __shift) noexcept
+      |     ^~~~~~~~
+/usr/include/c++/14/cstddef:125:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:16:28: note:   cannot convert ‘std::cout’ (type ‘std::ostream’ {aka ‘std::basic_ostream<char>’}) to type ‘std::byte’
+   16 |         testTariff(); std::cout << "PASS: Tariff and polymorphic Freight/DEM/DET (missing, boundaries)
+      |                       ~~~~~^~~~
+/usr/include/c++/14/system_error:339:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, const error_code&)’
+  339 |     operator<<(basic_ostream<_CharT, _Traits>& __os, const error_code& __e)
+      |     ^~~~~~~~
+/usr/include/c++/14/system_error:339:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:18:25: note:   cannot convert ‘testImportReport()’ (type ‘void’) to type ‘const std::error_code&’
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |         ~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:563:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _CharT)’
+  563 |     operator<<(basic_ostream<_CharT, _Traits>& __out, _CharT __c)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:563:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:18:26: note:   deduced conflicting types for parameter ‘_CharT’ (‘char’ and ‘void’)
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |                          ^
+/usr/include/c++/14/ostream:573:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, char)’
+  573 |     operator<<(basic_ostream<_CharT, _Traits>& __out, char __c)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:573:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:18:25: note:   cannot convert ‘testImportReport()’ (type ‘void’) to type ‘char’
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |         ~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:579:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, char)’
+  579 |     operator<<(basic_ostream<char, _Traits>& __out, char __c)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:579:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:18:25: note:   cannot convert ‘testImportReport()’ (type ‘void’) to type ‘char’
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |         ~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:590:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, signed char)’
+  590 |     operator<<(basic_ostream<char, _Traits>& __out, signed char __c)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:590:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:18:25: note:   cannot convert ‘testImportReport()’ (type ‘void’) to type ‘signed char’
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |         ~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:595:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, unsigned char)’
+  595 |     operator<<(basic_ostream<char, _Traits>& __out, unsigned char __c)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:595:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:18:25: note:   cannot convert ‘testImportReport()’ (type ‘void’) to type ‘unsigned char’
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |         ~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:654:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, const _CharT*)’
+  654 |     operator<<(basic_ostream<_CharT, _Traits>& __out, const _CharT* __s)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:654:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:18:26: note:   mismatched types ‘const _CharT*’ and ‘void’
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |                          ^
+/usr/include/c++/14/bits/ostream.tcc:307:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, const char*)’
+  307 |     operator<<(basic_ostream<_CharT, _Traits>& __out, const char* __s)
+      |     ^~~~~~~~
+/usr/include/c++/14/bits/ostream.tcc:307:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:18:25: note:   cannot convert ‘testImportReport()’ (type ‘void’) to type ‘const char*’
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |         ~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:671:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, const char*)’
+  671 |     operator<<(basic_ostream<char, _Traits>& __out, const char* __s)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:671:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:18:25: note:   cannot convert ‘testImportReport()’ (type ‘void’) to type ‘const char*’
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |         ~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:684:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, const signed char*)’
+  684 |     operator<<(basic_ostream<char, _Traits>& __out, const signed char* __s)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:684:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:18:25: note:   cannot convert ‘testImportReport()’ (type ‘void’) to type ‘const signed char*’
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |         ~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:689:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, const unsigned char*)’
+  689 |     operator<<(basic_ostream<char, _Traits>& __out, const unsigned char* __s)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:689:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:18:25: note:   cannot convert ‘testImportReport()’ (type ‘void’) to type ‘const unsigned char*’
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |         ~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:810:5: note: candidate: ‘template<class _Ostream, class _Tp> _Ostream&& std::operator<<(_Ostream&&, const _Tp&)’
+  810 |     operator<<(_Ostream&& __os, const _Tp& __x)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:810:5: note:   template argument deduction/substitution failed:
+/usr/include/c++/14/ostream: In substitution of ‘template<class _Ostream, class _Tp> _Ostream&& std::operator<<(_Ostream&&, const _Tp&) [with _Ostream = std::basic_ostream<char>&; _Tp = void]’:
+RunTests.cpp:18:26:   required from here
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |                          ^
+/usr/include/c++/14/ostream:810:5: error: no type named ‘type’ in ‘struct std::enable_if<false, void>’
+  810 |     operator<<(_Ostream&& __os, const _Tp& __x)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:84:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Resetiosflags)’
+   84 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Resetiosflags __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:84:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:18:25: note:   cannot convert ‘testImportReport()’ (type ‘void’) to type ‘std::_Resetiosflags’
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |         ~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/iomanip:114:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Setiosflags)’
+  114 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Setiosflags __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:114:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:18:25: note:   cannot convert ‘testImportReport()’ (type ‘void’) to type ‘std::_Setiosflags’
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |         ~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/iomanip:148:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Setbase)’
+  148 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Setbase __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:148:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:18:25: note:   cannot convert ‘testImportReport()’ (type ‘void’) to type ‘std::_Setbase’
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |         ~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/iomanip:185:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Setfill<_CharT>)’
+  185 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Setfill<_CharT> __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:185:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:18:26: note:   mismatched types ‘std::_Setfill<_CharT>’ and ‘void’
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |                          ^
+/usr/include/c++/14/iomanip:215:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Setprecision)’
+  215 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Setprecision __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:215:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:18:25: note:   cannot convert ‘testImportReport()’ (type ‘void’) to type ‘std::_Setprecision’
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |         ~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/iomanip:245:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Setw)’
+  245 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Setw __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:245:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:18:25: note:   cannot convert ‘testImportReport()’ (type ‘void’) to type ‘std::_Setw’
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |         ~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/iomanip:318:5: note: candidate: ‘template<class _CharT, class _Traits, class _MoneyT> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Put_money<_MoneyT>)’
+  318 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Put_money<_MoneyT> __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:318:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:18:26: note:   mismatched types ‘std::_Put_money<_MoneyT>’ and ‘void’
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |                          ^
+/usr/include/c++/14/iomanip:370:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Put_time<_CharT>)’
+  370 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Put_time<_CharT> __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:370:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:18:26: note:   mismatched types ‘std::_Put_time<_CharT>’ and ‘void’
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |                          ^
+/usr/include/c++/14/bits/shared_ptr.h:70:5: note: candidate: ‘template<class _Ch, class _Tr, class _Tp, __gnu_cxx::_Lock_policy _Lp> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, const __shared_ptr<_Tp, _Lp>&)’
+   70 |     operator<<(std::basic_ostream<_Ch, _Tr>& __os,
+      |     ^~~~~~~~
+/usr/include/c++/14/bits/shared_ptr.h:70:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:18:26: note:   mismatched types ‘const std::__shared_ptr<_Tp, _Lp>’ and ‘void’
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |                          ^
+RunTests.cpp:18:39: error: no match for ‘operator<<’ (operand types are ‘std::ostream’ {aka ‘std::basic_ostream<char>’} and ‘void’)
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |                             ~~~~~~~~~ ^~
+      |                                  |
+      |                                  std::ostream {aka std::basic_ostream<char>}
+   19 | ";
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |         ~~~~~~~~~~~~~~~~~~~~~~         
+      |                      |
+      |                      void
+/usr/include/c++/14/ostream:116:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(__ostream_type& (*)(__ostream_type&)) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  116 |       operator<<(__ostream_type& (*__pf)(__ostream_type&))
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:116:36: note:   no known conversion for argument 1 from ‘void’ to ‘std::basic_ostream<char>::__ostream_type& (*)(std::basic_ostream<char>::__ostream_type&)’ {aka ‘std::basic_ostream<char>& (*)(std::basic_ostream<char>&)’}
+  116 |       operator<<(__ostream_type& (*__pf)(__ostream_type&))
+      |                  ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/ostream:125:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(__ios_type& (*)(__ios_type&)) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>; __ios_type = std::basic_ios<char>]’
+  125 |       operator<<(__ios_type& (*__pf)(__ios_type&))
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:125:32: note:   no known conversion for argument 1 from ‘void’ to ‘std::basic_ostream<char>::__ios_type& (*)(std::basic_ostream<char>::__ios_type&)’ {aka ‘std::basic_ios<char>& (*)(std::basic_ios<char>&)’}
+  125 |       operator<<(__ios_type& (*__pf)(__ios_type&))
+      |                  ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/ostream:135:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(std::ios_base& (*)(std::ios_base&)) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  135 |       operator<<(ios_base& (*__pf) (ios_base&))
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:135:30: note:   no known conversion for argument 1 from ‘void’ to ‘std::ios_base& (*)(std::ios_base&)’
+  135 |       operator<<(ios_base& (*__pf) (ios_base&))
+      |                  ~~~~~~~~~~~~^~~~~~~~~~~~~~~~~
+/usr/include/c++/14/ostream:174:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(long int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  174 |       operator<<(long __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:174:23: note:   no known conversion for argument 1 from ‘void’ to ‘long int’
+  174 |       operator<<(long __n)
+      |                  ~~~~~^~~
+/usr/include/c++/14/ostream:178:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(long unsigned int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  178 |       operator<<(unsigned long __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:178:32: note:   no known conversion for argument 1 from ‘void’ to ‘long unsigned int’
+  178 |       operator<<(unsigned long __n)
+      |                  ~~~~~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:182:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(bool) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  182 |       operator<<(bool __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:182:23: note:   no known conversion for argument 1 from ‘void’ to ‘bool’
+  182 |       operator<<(bool __n)
+      |                  ~~~~~^~~
+/usr/include/c++/14/bits/ostream.tcc:96:5: note: candidate: ‘std::basic_ostream<_CharT, _Traits>& std::basic_ostream<_CharT, _Traits>::operator<<(short int) [with _CharT = char; _Traits = std::char_traits<char>]’
+   96 |     basic_ostream<_CharT, _Traits>::
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/bits/ostream.tcc:97:22: note:   no known conversion for argument 1 from ‘void’ to ‘short int’
+   97 |     operator<<(short __n)
+      |                ~~~~~~^~~
+/usr/include/c++/14/ostream:189:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(short unsigned int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  189 |       operator<<(unsigned short __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:189:33: note:   no known conversion for argument 1 from ‘void’ to ‘short unsigned int’
+  189 |       operator<<(unsigned short __n)
+      |                  ~~~~~~~~~~~~~~~^~~
+/usr/include/c++/14/bits/ostream.tcc:110:5: note: candidate: ‘std::basic_ostream<_CharT, _Traits>& std::basic_ostream<_CharT, _Traits>::operator<<(int) [with _CharT = char; _Traits = std::char_traits<char>]’
+  110 |     basic_ostream<_CharT, _Traits>::
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/bits/ostream.tcc:111:20: note:   no known conversion for argument 1 from ‘void’ to ‘int’
+  111 |     operator<<(int __n)
+      |                ~~~~^~~
+/usr/include/c++/14/ostream:200:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(unsigned int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  200 |       operator<<(unsigned int __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:200:31: note:   no known conversion for argument 1 from ‘void’ to ‘unsigned int’
+  200 |       operator<<(unsigned int __n)
+      |                  ~~~~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:211:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(long long int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  211 |       operator<<(long long __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:211:28: note:   no known conversion for argument 1 from ‘void’ to ‘long long int’
+  211 |       operator<<(long long __n)
+      |                  ~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:215:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(long long unsigned int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  215 |       operator<<(unsigned long long __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:215:37: note:   no known conversion for argument 1 from ‘void’ to ‘long long unsigned int’
+  215 |       operator<<(unsigned long long __n)
+      |                  ~~~~~~~~~~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:231:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(double) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  231 |       operator<<(double __f)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:231:25: note:   no known conversion for argument 1 from ‘void’ to ‘double’
+  231 |       operator<<(double __f)
+      |                  ~~~~~~~^~~
+/usr/include/c++/14/ostream:235:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(float) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  235 |       operator<<(float __f)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:235:24: note:   no known conversion for argument 1 from ‘void’ to ‘float’
+  235 |       operator<<(float __f)
+      |                  ~~~~~~^~~
+/usr/include/c++/14/ostream:243:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(long double) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  243 |       operator<<(long double __f)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:243:30: note:   no known conversion for argument 1 from ‘void’ to ‘long double’
+  243 |       operator<<(long double __f)
+      |                  ~~~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:301:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(const void*) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  301 |       operator<<(const void* __p)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:301:30: note:   no known conversion for argument 1 from ‘void’ to ‘const void*’
+  301 |       operator<<(const void* __p)
+      |                  ~~~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:306:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(std::nullptr_t) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>; std::nullptr_t = std::nullptr_t]’
+  306 |       operator<<(nullptr_t)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:306:18: note:   no known conversion for argument 1 from ‘void’ to ‘std::nullptr_t’
+  306 |       operator<<(nullptr_t)
+      |                  ^~~~~~~~~
+/usr/include/c++/14/bits/ostream.tcc:124:5: note: candidate: ‘std::basic_ostream<_CharT, _Traits>& std::basic_ostream<_CharT, _Traits>::operator<<(__streambuf_type*) [with _CharT = char; _Traits = std::char_traits<char>; __streambuf_type = std::basic_streambuf<char>]’
+  124 |     basic_ostream<_CharT, _Traits>::
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/bits/ostream.tcc:125:34: note:   no known conversion for argument 1 from ‘void’ to ‘std::basic_ostream<char>::__streambuf_type*’ {aka ‘std::basic_streambuf<char>*’}
+  125 |     operator<<(__streambuf_type* __sbin)
+      |                ~~~~~~~~~~~~~~~~~~^~~~~~
+/usr/include/c++/14/string_view:763:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, basic_string_view<_CharT, _Traits>)’
+  763 |     operator<<(basic_ostream<_CharT, _Traits>& __os,
+      |     ^~~~~~~~
+/usr/include/c++/14/string_view:763:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:20:30: note:   mismatched types ‘std::basic_string_view<_CharT, _Traits>’ and ‘void’
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |                              ^
+/usr/include/c++/14/bits/basic_string.h:4077:5: note: candidate: ‘template<class _CharT, class _Traits, class _Alloc> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, const __cxx11::basic_string<_CharT, _Traits, _Allocator>&)’
+ 4077 |     operator<<(basic_ostream<_CharT, _Traits>& __os,
+      |     ^~~~~~~~
+/usr/include/c++/14/bits/basic_string.h:4077:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:20:30: note:   mismatched types ‘const std::__cxx11::basic_string<_CharT, _Traits, _Allocator>’ and ‘void’
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |                              ^
+/usr/include/c++/14/cstddef:125:5: note: candidate: ‘template<class _IntegerType> constexpr std::__byte_op_t<_IntegerType> std::operator<<(byte, _IntegerType)’
+  125 |     operator<<(byte __b, _IntegerType __shift) noexcept
+      |     ^~~~~~~~
+/usr/include/c++/14/cstddef:125:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:18:34: note:   cannot convert ‘std::cout’ (type ‘std::ostream’ {aka ‘std::basic_ostream<char>’}) to type ‘std::byte’
+   18 |         testImportReport(); std::cout << "PASS: ImportReport counts and details
+      |                             ~~~~~^~~~
+/usr/include/c++/14/system_error:339:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, const error_code&)’
+  339 |     operator<<(basic_ostream<_CharT, _Traits>& __os, const error_code& __e)
+      |     ^~~~~~~~
+/usr/include/c++/14/system_error:339:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:20:22: note:   cannot convert ‘testCSVReader(std::filesystem::__cxx11::path((*(char* const*)(argv + 8)), ((int)std::filesystem::__cxx11::path::auto_format)))’ (type ‘void’) to type ‘const std::error_code&’
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |         ~~~~~~~~~~~~~^~~~~~~~~
+/usr/include/c++/14/ostream:563:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _CharT)’
+  563 |     operator<<(basic_ostream<_CharT, _Traits>& __out, _CharT __c)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:563:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:20:30: note:   deduced conflicting types for parameter ‘_CharT’ (‘char’ and ‘void’)
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |                              ^
+/usr/include/c++/14/ostream:573:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, char)’
+  573 |     operator<<(basic_ostream<_CharT, _Traits>& __out, char __c)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:573:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:20:22: note:   cannot convert ‘testCSVReader(std::filesystem::__cxx11::path((*(char* const*)(argv + 8)), ((int)std::filesystem::__cxx11::path::auto_format)))’ (type ‘void’) to type ‘char’
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |         ~~~~~~~~~~~~~^~~~~~~~~
+/usr/include/c++/14/ostream:579:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, char)’
+  579 |     operator<<(basic_ostream<char, _Traits>& __out, char __c)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:579:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:20:22: note:   cannot convert ‘testCSVReader(std::filesystem::__cxx11::path((*(char* const*)(argv + 8)), ((int)std::filesystem::__cxx11::path::auto_format)))’ (type ‘void’) to type ‘char’
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |         ~~~~~~~~~~~~~^~~~~~~~~
+/usr/include/c++/14/ostream:590:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, signed char)’
+  590 |     operator<<(basic_ostream<char, _Traits>& __out, signed char __c)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:590:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:20:22: note:   cannot convert ‘testCSVReader(std::filesystem::__cxx11::path((*(char* const*)(argv + 8)), ((int)std::filesystem::__cxx11::path::auto_format)))’ (type ‘void’) to type ‘signed char’
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |         ~~~~~~~~~~~~~^~~~~~~~~
+/usr/include/c++/14/ostream:595:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, unsigned char)’
+  595 |     operator<<(basic_ostream<char, _Traits>& __out, unsigned char __c)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:595:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:20:22: note:   cannot convert ‘testCSVReader(std::filesystem::__cxx11::path((*(char* const*)(argv + 8)), ((int)std::filesystem::__cxx11::path::auto_format)))’ (type ‘void’) to type ‘unsigned char’
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |         ~~~~~~~~~~~~~^~~~~~~~~
+/usr/include/c++/14/ostream:654:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, const _CharT*)’
+  654 |     operator<<(basic_ostream<_CharT, _Traits>& __out, const _CharT* __s)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:654:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:20:30: note:   mismatched types ‘const _CharT*’ and ‘void’
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |                              ^
+/usr/include/c++/14/bits/ostream.tcc:307:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, const char*)’
+  307 |     operator<<(basic_ostream<_CharT, _Traits>& __out, const char* __s)
+      |     ^~~~~~~~
+/usr/include/c++/14/bits/ostream.tcc:307:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:20:22: note:   cannot convert ‘testCSVReader(std::filesystem::__cxx11::path((*(char* const*)(argv + 8)), ((int)std::filesystem::__cxx11::path::auto_format)))’ (type ‘void’) to type ‘const char*’
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |         ~~~~~~~~~~~~~^~~~~~~~~
+/usr/include/c++/14/ostream:671:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, const char*)’
+  671 |     operator<<(basic_ostream<char, _Traits>& __out, const char* __s)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:671:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:20:22: note:   cannot convert ‘testCSVReader(std::filesystem::__cxx11::path((*(char* const*)(argv + 8)), ((int)std::filesystem::__cxx11::path::auto_format)))’ (type ‘void’) to type ‘const char*’
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |         ~~~~~~~~~~~~~^~~~~~~~~
+/usr/include/c++/14/ostream:684:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, const signed char*)’
+  684 |     operator<<(basic_ostream<char, _Traits>& __out, const signed char* __s)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:684:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:20:22: note:   cannot convert ‘testCSVReader(std::filesystem::__cxx11::path((*(char* const*)(argv + 8)), ((int)std::filesystem::__cxx11::path::auto_format)))’ (type ‘void’) to type ‘const signed char*’
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |         ~~~~~~~~~~~~~^~~~~~~~~
+/usr/include/c++/14/ostream:689:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, const unsigned char*)’
+  689 |     operator<<(basic_ostream<char, _Traits>& __out, const unsigned char* __s)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:689:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:20:22: note:   cannot convert ‘testCSVReader(std::filesystem::__cxx11::path((*(char* const*)(argv + 8)), ((int)std::filesystem::__cxx11::path::auto_format)))’ (type ‘void’) to type ‘const unsigned char*’
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |         ~~~~~~~~~~~~~^~~~~~~~~
+/usr/include/c++/14/ostream:810:5: note: candidate: ‘template<class _Ostream, class _Tp> _Ostream&& std::operator<<(_Ostream&&, const _Tp&)’
+  810 |     operator<<(_Ostream&& __os, const _Tp& __x)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:810:5: note:   template argument deduction/substitution failed:
+/usr/include/c++/14/ostream: In substitution of ‘template<class _Ostream, class _Tp> _Ostream&& std::operator<<(_Ostream&&, const _Tp&) [with _Ostream = std::basic_ostream<char>&; _Tp = void]’:
+RunTests.cpp:20:30:   required from here
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |                              ^
+/usr/include/c++/14/ostream:810:5: error: no type named ‘type’ in ‘struct std::enable_if<false, void>’
+  810 |     operator<<(_Ostream&& __os, const _Tp& __x)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:84:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Resetiosflags)’
+   84 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Resetiosflags __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:84:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:20:22: note:   cannot convert ‘testCSVReader(std::filesystem::__cxx11::path((*(char* const*)(argv + 8)), ((int)std::filesystem::__cxx11::path::auto_format)))’ (type ‘void’) to type ‘std::_Resetiosflags’
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |         ~~~~~~~~~~~~~^~~~~~~~~
+/usr/include/c++/14/iomanip:114:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Setiosflags)’
+  114 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Setiosflags __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:114:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:20:22: note:   cannot convert ‘testCSVReader(std::filesystem::__cxx11::path((*(char* const*)(argv + 8)), ((int)std::filesystem::__cxx11::path::auto_format)))’ (type ‘void’) to type ‘std::_Setiosflags’
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |         ~~~~~~~~~~~~~^~~~~~~~~
+/usr/include/c++/14/iomanip:148:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Setbase)’
+  148 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Setbase __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:148:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:20:22: note:   cannot convert ‘testCSVReader(std::filesystem::__cxx11::path((*(char* const*)(argv + 8)), ((int)std::filesystem::__cxx11::path::auto_format)))’ (type ‘void’) to type ‘std::_Setbase’
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |         ~~~~~~~~~~~~~^~~~~~~~~
+/usr/include/c++/14/iomanip:185:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Setfill<_CharT>)’
+  185 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Setfill<_CharT> __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:185:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:20:30: note:   mismatched types ‘std::_Setfill<_CharT>’ and ‘void’
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |                              ^
+/usr/include/c++/14/iomanip:215:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Setprecision)’
+  215 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Setprecision __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:215:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:20:22: note:   cannot convert ‘testCSVReader(std::filesystem::__cxx11::path((*(char* const*)(argv + 8)), ((int)std::filesystem::__cxx11::path::auto_format)))’ (type ‘void’) to type ‘std::_Setprecision’
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |         ~~~~~~~~~~~~~^~~~~~~~~
+/usr/include/c++/14/iomanip:245:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Setw)’
+  245 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Setw __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:245:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:20:22: note:   cannot convert ‘testCSVReader(std::filesystem::__cxx11::path((*(char* const*)(argv + 8)), ((int)std::filesystem::__cxx11::path::auto_format)))’ (type ‘void’) to type ‘std::_Setw’
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |         ~~~~~~~~~~~~~^~~~~~~~~
+/usr/include/c++/14/iomanip:318:5: note: candidate: ‘template<class _CharT, class _Traits, class _MoneyT> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Put_money<_MoneyT>)’
+  318 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Put_money<_MoneyT> __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:318:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:20:30: note:   mismatched types ‘std::_Put_money<_MoneyT>’ and ‘void’
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |                              ^
+/usr/include/c++/14/iomanip:370:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Put_time<_CharT>)’
+  370 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Put_time<_CharT> __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:370:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:20:30: note:   mismatched types ‘std::_Put_time<_CharT>’ and ‘void’
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |                              ^
+/usr/include/c++/14/bits/shared_ptr.h:70:5: note: candidate: ‘template<class _Ch, class _Tr, class _Tp, __gnu_cxx::_Lock_policy _Lp> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, const __shared_ptr<_Tp, _Lp>&)’
+   70 |     operator<<(std::basic_ostream<_Ch, _Tr>& __os,
+      |     ^~~~~~~~
+/usr/include/c++/14/bits/shared_ptr.h:70:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:20:30: note:   mismatched types ‘const std::__shared_ptr<_Tp, _Lp>’ and ‘void’
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |                              ^
+RunTests.cpp:20:43: error: no match for ‘operator<<’ (operand types are ‘std::ostream’ {aka ‘std::basic_ostream<char>’} and ‘void’)
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |                                 ~~~~~~~~~ ^~
+      |                                      |
+      |                                      std::ostream {aka std::basic_ostream<char>}
+   21 | ";
+   22 |         testImportIntegration();
+      |         ~~~~~~~~~~~~~~~~~~~~~~~            
+      |                              |
+      |                              void
+/usr/include/c++/14/ostream:116:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(__ostream_type& (*)(__ostream_type&)) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  116 |       operator<<(__ostream_type& (*__pf)(__ostream_type&))
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:116:36: note:   no known conversion for argument 1 from ‘void’ to ‘std::basic_ostream<char>::__ostream_type& (*)(std::basic_ostream<char>::__ostream_type&)’ {aka ‘std::basic_ostream<char>& (*)(std::basic_ostream<char>&)’}
+  116 |       operator<<(__ostream_type& (*__pf)(__ostream_type&))
+      |                  ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/ostream:125:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(__ios_type& (*)(__ios_type&)) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>; __ios_type = std::basic_ios<char>]’
+  125 |       operator<<(__ios_type& (*__pf)(__ios_type&))
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:125:32: note:   no known conversion for argument 1 from ‘void’ to ‘std::basic_ostream<char>::__ios_type& (*)(std::basic_ostream<char>::__ios_type&)’ {aka ‘std::basic_ios<char>& (*)(std::basic_ios<char>&)’}
+  125 |       operator<<(__ios_type& (*__pf)(__ios_type&))
+      |                  ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/ostream:135:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(std::ios_base& (*)(std::ios_base&)) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  135 |       operator<<(ios_base& (*__pf) (ios_base&))
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:135:30: note:   no known conversion for argument 1 from ‘void’ to ‘std::ios_base& (*)(std::ios_base&)’
+  135 |       operator<<(ios_base& (*__pf) (ios_base&))
+      |                  ~~~~~~~~~~~~^~~~~~~~~~~~~~~~~
+/usr/include/c++/14/ostream:174:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(long int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  174 |       operator<<(long __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:174:23: note:   no known conversion for argument 1 from ‘void’ to ‘long int’
+  174 |       operator<<(long __n)
+      |                  ~~~~~^~~
+/usr/include/c++/14/ostream:178:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(long unsigned int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  178 |       operator<<(unsigned long __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:178:32: note:   no known conversion for argument 1 from ‘void’ to ‘long unsigned int’
+  178 |       operator<<(unsigned long __n)
+      |                  ~~~~~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:182:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(bool) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  182 |       operator<<(bool __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:182:23: note:   no known conversion for argument 1 from ‘void’ to ‘bool’
+  182 |       operator<<(bool __n)
+      |                  ~~~~~^~~
+/usr/include/c++/14/bits/ostream.tcc:96:5: note: candidate: ‘std::basic_ostream<_CharT, _Traits>& std::basic_ostream<_CharT, _Traits>::operator<<(short int) [with _CharT = char; _Traits = std::char_traits<char>]’
+   96 |     basic_ostream<_CharT, _Traits>::
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/bits/ostream.tcc:97:22: note:   no known conversion for argument 1 from ‘void’ to ‘short int’
+   97 |     operator<<(short __n)
+      |                ~~~~~~^~~
+/usr/include/c++/14/ostream:189:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(short unsigned int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  189 |       operator<<(unsigned short __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:189:33: note:   no known conversion for argument 1 from ‘void’ to ‘short unsigned int’
+  189 |       operator<<(unsigned short __n)
+      |                  ~~~~~~~~~~~~~~~^~~
+/usr/include/c++/14/bits/ostream.tcc:110:5: note: candidate: ‘std::basic_ostream<_CharT, _Traits>& std::basic_ostream<_CharT, _Traits>::operator<<(int) [with _CharT = char; _Traits = std::char_traits<char>]’
+  110 |     basic_ostream<_CharT, _Traits>::
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/bits/ostream.tcc:111:20: note:   no known conversion for argument 1 from ‘void’ to ‘int’
+  111 |     operator<<(int __n)
+      |                ~~~~^~~
+/usr/include/c++/14/ostream:200:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(unsigned int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  200 |       operator<<(unsigned int __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:200:31: note:   no known conversion for argument 1 from ‘void’ to ‘unsigned int’
+  200 |       operator<<(unsigned int __n)
+      |                  ~~~~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:211:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(long long int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  211 |       operator<<(long long __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:211:28: note:   no known conversion for argument 1 from ‘void’ to ‘long long int’
+  211 |       operator<<(long long __n)
+      |                  ~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:215:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(long long unsigned int) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  215 |       operator<<(unsigned long long __n)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:215:37: note:   no known conversion for argument 1 from ‘void’ to ‘long long unsigned int’
+  215 |       operator<<(unsigned long long __n)
+      |                  ~~~~~~~~~~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:231:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(double) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  231 |       operator<<(double __f)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:231:25: note:   no known conversion for argument 1 from ‘void’ to ‘double’
+  231 |       operator<<(double __f)
+      |                  ~~~~~~~^~~
+/usr/include/c++/14/ostream:235:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(float) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  235 |       operator<<(float __f)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:235:24: note:   no known conversion for argument 1 from ‘void’ to ‘float’
+  235 |       operator<<(float __f)
+      |                  ~~~~~~^~~
+/usr/include/c++/14/ostream:243:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(long double) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  243 |       operator<<(long double __f)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:243:30: note:   no known conversion for argument 1 from ‘void’ to ‘long double’
+  243 |       operator<<(long double __f)
+      |                  ~~~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:301:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(const void*) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>]’
+  301 |       operator<<(const void* __p)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:301:30: note:   no known conversion for argument 1 from ‘void’ to ‘const void*’
+  301 |       operator<<(const void* __p)
+      |                  ~~~~~~~~~~~~^~~
+/usr/include/c++/14/ostream:306:7: note: candidate: ‘std::basic_ostream<_CharT, _Traits>::__ostream_type& std::basic_ostream<_CharT, _Traits>::operator<<(std::nullptr_t) [with _CharT = char; _Traits = std::char_traits<char>; __ostream_type = std::basic_ostream<char>; std::nullptr_t = std::nullptr_t]’
+  306 |       operator<<(nullptr_t)
+      |       ^~~~~~~~
+/usr/include/c++/14/ostream:306:18: note:   no known conversion for argument 1 from ‘void’ to ‘std::nullptr_t’
+  306 |       operator<<(nullptr_t)
+      |                  ^~~~~~~~~
+/usr/include/c++/14/bits/ostream.tcc:124:5: note: candidate: ‘std::basic_ostream<_CharT, _Traits>& std::basic_ostream<_CharT, _Traits>::operator<<(__streambuf_type*) [with _CharT = char; _Traits = std::char_traits<char>; __streambuf_type = std::basic_streambuf<char>]’
+  124 |     basic_ostream<_CharT, _Traits>::
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/bits/ostream.tcc:125:34: note:   no known conversion for argument 1 from ‘void’ to ‘std::basic_ostream<char>::__streambuf_type*’ {aka ‘std::basic_streambuf<char>*’}
+  125 |     operator<<(__streambuf_type* __sbin)
+      |                ~~~~~~~~~~~~~~~~~~^~~~~~
+/usr/include/c++/14/string_view:763:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, basic_string_view<_CharT, _Traits>)’
+  763 |     operator<<(basic_ostream<_CharT, _Traits>& __os,
+      |     ^~~~~~~~
+/usr/include/c++/14/string_view:763:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:22:31: note:   mismatched types ‘std::basic_string_view<_CharT, _Traits>’ and ‘void’
+   22 |         testImportIntegration();
+      |                               ^
+/usr/include/c++/14/bits/basic_string.h:4077:5: note: candidate: ‘template<class _CharT, class _Traits, class _Alloc> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, const __cxx11::basic_string<_CharT, _Traits, _Allocator>&)’
+ 4077 |     operator<<(basic_ostream<_CharT, _Traits>& __os,
+      |     ^~~~~~~~
+/usr/include/c++/14/bits/basic_string.h:4077:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:22:31: note:   mismatched types ‘const std::__cxx11::basic_string<_CharT, _Traits, _Allocator>’ and ‘void’
+   22 |         testImportIntegration();
+      |                               ^
+/usr/include/c++/14/cstddef:125:5: note: candidate: ‘template<class _IntegerType> constexpr std::__byte_op_t<_IntegerType> std::operator<<(byte, _IntegerType)’
+  125 |     operator<<(byte __b, _IntegerType __shift) noexcept
+      |     ^~~~~~~~
+/usr/include/c++/14/cstddef:125:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:20:38: note:   cannot convert ‘std::cout’ (type ‘std::ostream’ {aka ‘std::basic_ostream<char>’}) to type ‘std::byte’
+   20 |         testCSVReader(argv[1]); std::cout << "PASS: CSVReader BOM, quotes, line number, malformed
+      |                                 ~~~~~^~~~
+/usr/include/c++/14/system_error:339:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, const error_code&)’
+  339 |     operator<<(basic_ostream<_CharT, _Traits>& __os, const error_code& __e)
+      |     ^~~~~~~~
+/usr/include/c++/14/system_error:339:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:22:30: note:   cannot convert ‘testImportIntegration()’ (type ‘void’) to type ‘const std::error_code&’
+   22 |         testImportIntegration();
+      |         ~~~~~~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:563:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _CharT)’
+  563 |     operator<<(basic_ostream<_CharT, _Traits>& __out, _CharT __c)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:563:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:22:31: note:   deduced conflicting types for parameter ‘_CharT’ (‘char’ and ‘void’)
+   22 |         testImportIntegration();
+      |                               ^
+/usr/include/c++/14/ostream:573:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, char)’
+  573 |     operator<<(basic_ostream<_CharT, _Traits>& __out, char __c)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:573:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:22:30: note:   cannot convert ‘testImportIntegration()’ (type ‘void’) to type ‘char’
+   22 |         testImportIntegration();
+      |         ~~~~~~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:579:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, char)’
+  579 |     operator<<(basic_ostream<char, _Traits>& __out, char __c)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:579:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:22:30: note:   cannot convert ‘testImportIntegration()’ (type ‘void’) to type ‘char’
+   22 |         testImportIntegration();
+      |         ~~~~~~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:590:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, signed char)’
+  590 |     operator<<(basic_ostream<char, _Traits>& __out, signed char __c)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:590:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:22:30: note:   cannot convert ‘testImportIntegration()’ (type ‘void’) to type ‘signed char’
+   22 |         testImportIntegration();
+      |         ~~~~~~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:595:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, unsigned char)’
+  595 |     operator<<(basic_ostream<char, _Traits>& __out, unsigned char __c)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:595:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:22:30: note:   cannot convert ‘testImportIntegration()’ (type ‘void’) to type ‘unsigned char’
+   22 |         testImportIntegration();
+      |         ~~~~~~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:654:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, const _CharT*)’
+  654 |     operator<<(basic_ostream<_CharT, _Traits>& __out, const _CharT* __s)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:654:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:22:31: note:   mismatched types ‘const _CharT*’ and ‘void’
+   22 |         testImportIntegration();
+      |                               ^
+/usr/include/c++/14/bits/ostream.tcc:307:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, const char*)’
+  307 |     operator<<(basic_ostream<_CharT, _Traits>& __out, const char* __s)
+      |     ^~~~~~~~
+/usr/include/c++/14/bits/ostream.tcc:307:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:22:30: note:   cannot convert ‘testImportIntegration()’ (type ‘void’) to type ‘const char*’
+   22 |         testImportIntegration();
+      |         ~~~~~~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:671:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, const char*)’
+  671 |     operator<<(basic_ostream<char, _Traits>& __out, const char* __s)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:671:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:22:30: note:   cannot convert ‘testImportIntegration()’ (type ‘void’) to type ‘const char*’
+   22 |         testImportIntegration();
+      |         ~~~~~~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:684:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, const signed char*)’
+  684 |     operator<<(basic_ostream<char, _Traits>& __out, const signed char* __s)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:684:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:22:30: note:   cannot convert ‘testImportIntegration()’ (type ‘void’) to type ‘const signed char*’
+   22 |         testImportIntegration();
+      |         ~~~~~~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:689:5: note: candidate: ‘template<class _Traits> std::basic_ostream<char, _Traits>& std::operator<<(basic_ostream<char, _Traits>&, const unsigned char*)’
+  689 |     operator<<(basic_ostream<char, _Traits>& __out, const unsigned char* __s)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:689:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:22:30: note:   cannot convert ‘testImportIntegration()’ (type ‘void’) to type ‘const unsigned char*’
+   22 |         testImportIntegration();
+      |         ~~~~~~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/ostream:810:5: note: candidate: ‘template<class _Ostream, class _Tp> _Ostream&& std::operator<<(_Ostream&&, const _Tp&)’
+  810 |     operator<<(_Ostream&& __os, const _Tp& __x)
+      |     ^~~~~~~~
+/usr/include/c++/14/ostream:810:5: note:   template argument deduction/substitution failed:
+/usr/include/c++/14/ostream: In substitution of ‘template<class _Ostream, class _Tp> _Ostream&& std::operator<<(_Ostream&&, const _Tp&) [with _Ostream = std::basic_ostream<char>&; _Tp = void]’:
+RunTests.cpp:22:31:   required from here
+   22 |         testImportIntegration();
+      |                               ^
+/usr/include/c++/14/ostream:810:5: error: no type named ‘type’ in ‘struct std::enable_if<false, void>’
+  810 |     operator<<(_Ostream&& __os, const _Tp& __x)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:84:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Resetiosflags)’
+   84 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Resetiosflags __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:84:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:22:30: note:   cannot convert ‘testImportIntegration()’ (type ‘void’) to type ‘std::_Resetiosflags’
+   22 |         testImportIntegration();
+      |         ~~~~~~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/iomanip:114:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Setiosflags)’
+  114 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Setiosflags __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:114:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:22:30: note:   cannot convert ‘testImportIntegration()’ (type ‘void’) to type ‘std::_Setiosflags’
+   22 |         testImportIntegration();
+      |         ~~~~~~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/iomanip:148:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Setbase)’
+  148 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Setbase __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:148:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:22:30: note:   cannot convert ‘testImportIntegration()’ (type ‘void’) to type ‘std::_Setbase’
+   22 |         testImportIntegration();
+      |         ~~~~~~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/iomanip:185:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Setfill<_CharT>)’
+  185 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Setfill<_CharT> __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:185:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:22:31: note:   mismatched types ‘std::_Setfill<_CharT>’ and ‘void’
+   22 |         testImportIntegration();
+      |                               ^
+/usr/include/c++/14/iomanip:215:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Setprecision)’
+  215 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Setprecision __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:215:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:22:30: note:   cannot convert ‘testImportIntegration()’ (type ‘void’) to type ‘std::_Setprecision’
+   22 |         testImportIntegration();
+      |         ~~~~~~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/iomanip:245:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Setw)’
+  245 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Setw __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:245:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:22:30: note:   cannot convert ‘testImportIntegration()’ (type ‘void’) to type ‘std::_Setw’
+   22 |         testImportIntegration();
+      |         ~~~~~~~~~~~~~~~~~~~~~^~
+/usr/include/c++/14/iomanip:318:5: note: candidate: ‘template<class _CharT, class _Traits, class _MoneyT> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Put_money<_MoneyT>)’
+  318 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Put_money<_MoneyT> __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:318:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:22:31: note:   mismatched types ‘std::_Put_money<_MoneyT>’ and ‘void’
+   22 |         testImportIntegration();
+      |                               ^
+/usr/include/c++/14/iomanip:370:5: note: candidate: ‘template<class _CharT, class _Traits> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, _Put_time<_CharT>)’
+  370 |     operator<<(basic_ostream<_CharT, _Traits>& __os, _Put_time<_CharT> __f)
+      |     ^~~~~~~~
+/usr/include/c++/14/iomanip:370:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:22:31: note:   mismatched types ‘std::_Put_time<_CharT>’ and ‘void’
+   22 |         testImportIntegration();
+      |                               ^
+/usr/include/c++/14/bits/shared_ptr.h:70:5: note: candidate: ‘template<class _Ch, class _Tr, class _Tp, __gnu_cxx::_Lock_policy _Lp> std::basic_ostream<_CharT, _Traits>& std::operator<<(basic_ostream<_CharT, _Traits>&, const __shared_ptr<_Tp, _Lp>&)’
+   70 |     operator<<(std::basic_ostream<_Ch, _Tr>& __os,
+      |     ^~~~~~~~
+/usr/include/c++/14/bits/shared_ptr.h:70:5: note:   template argument deduction/substitution failed:
+RunTests.cpp:22:31: note:   mismatched types ‘const std::__shared_ptr<_Tp, _Lp>’ and ‘void’
+   22 |         testImportIntegration();
+      |                               ^
+RunTests.cpp:25:5: error: expected primary-expression before ‘}’ token
+   25 |     } catch (const std::exception& ex) { std::cerr << ex.what() << '
+      |     ^
+RunTests.cpp:27:1: error: expected primary-expression before ‘}’ token
+   27 | }
+      | ^
+RunTests.cpp:27:2: error: expected ‘}’ at end of input
+   27 | }
+      |  ^
+RunTests.cpp:9:33: note: to match this ‘{’
+    9 | int main(int argc, char** argv) {
+      |                                 ^
+cc1plus: all warnings being treated as errors
+In file included from ImportIntegrationTest.cpp:8:
+TestSupport.h:7:38: error: missing terminating ' character [-Werror]
+    7 |     std::cout << "PASS: " << name << '
+      |                                      ^
+TestSupport.h:7:38: error: missing terminating ' character
+TestSupport.h:8:1: error: missing terminating ' character [-Werror]
+    8 | ';
+      | ^
+TestSupport.h:8:1: error: missing terminating ' character
+    8 | ';
+      | ^~
+TestSupport.h: In function ‘void check(bool, const std::string&)’:
+TestSupport.h:9:1: error: expected primary-expression before ‘}’ token
+    9 | }
+      | ^
+cc1plus: all warnings being treated as errors

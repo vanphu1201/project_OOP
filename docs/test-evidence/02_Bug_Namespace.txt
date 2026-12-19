@@ -1,0 +1,6 @@
+../github/src/presentation/fees/TariffMenu.cpp:23:2: error: expected ‘}’ at end of input
+   23 | }
+      |  ^
+../github/src/presentation/fees/TariffMenu.cpp:4:21: note: to match this ‘{’
+    4 | namespace logistics {
+      |                     ^
