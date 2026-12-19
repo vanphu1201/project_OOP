@@ -1,6 +1,8 @@
 add_library(logistics_domain_documents STATIC
     AdjustmentNote.cpp
     DebitNote.cpp
+    DemDetAlertService.cpp
+    DebitNoteService.cpp
 )
 
 target_include_directories(logistics_domain_documents PUBLIC
@@ -18,7 +20,7 @@ else()
 endif()
 
 if(MSVC)
-    target_compile_options(logistics_domain_documents PRIVATE /W4)
+    target_compile_options(logistics_domain_documents PRIVATE /W4 /utf-8)
 else()
     target_compile_options(logistics_domain_documents PRIVATE -Wall -Wextra)
     if(ENABLE_SANITIZERS)
