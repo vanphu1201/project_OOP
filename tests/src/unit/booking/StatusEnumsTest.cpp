@@ -1,5 +1,6 @@
 #include "domain/booking/BookingStatus.h"
 #include "domain/booking/ShipmentStatus.h"
+#include "domain/booking/SurchargeType.h"
 
 #include <cstdlib>
 #include <iostream>
@@ -8,9 +9,13 @@ namespace {
 
 using logistics::BookingStatus;
 using logistics::ShipmentStatus;
+using logistics::SurchargeType;
 using logistics::isTerminalShipmentStatus;
 using logistics::isValidBookingStatus;
 using logistics::isValidShipmentStatus;
+using logistics::isValidSurchargeType;
+using logistics::kSurchargeTypes;
+using logistics::parseSurchargeType;
 using logistics::toString;
 
 int g_failedChecks = 0;
@@ -58,11 +63,50 @@ void testShipmentStatus() {
     check(toString(invalidStatus).empty(), "invalid ShipmentStatus toString empty");
 }
 
+void testSurchargeType() {
+    check(kSurchargeTypes.size() == 3, "SurchargeType closed set has 3 entries");
+
+    check(isValidSurchargeType(SurchargeType::THC), "THC valid");
+    check(isValidSurchargeType(SurchargeType::SealFee), "SealFee valid");
+    check(isValidSurchargeType(SurchargeType::BillOfLadingFee), "BillOfLadingFee valid");
+
+    check(toString(SurchargeType::THC) == "THC", "THC string");
+    check(toString(SurchargeType::SealFee) == "SealFee", "SealFee string");
+    check(toString(SurchargeType::BillOfLadingFee) == "BillOfLadingFee", "BillOfLadingFee string");
+
+    check(parseSurchargeType("THC") == SurchargeType::THC, "parse THC");
+    check(parseSurchargeType("SealFee") == SurchargeType::SealFee, "parse SealFee");
+    check(parseSurchargeType("BillOfLadingFee") == SurchargeType::BillOfLadingFee,
+          "parse BillOfLadingFee");
+
+    for (const auto& entry : kSurchargeTypes) {
+        check(isValidSurchargeType(entry.type), "SSOT entry valid");
+        check(toString(entry.type) == entry.code, "SSOT entry toString matches");
+        check(parseSurchargeType(entry.code) == entry.type, "SSOT entry round-trip parse matches");
+    }
+
+    // Từ chối chuỗi rỗng, có khoảng trắng, sai hoa thường hoặc giá trị đã loại bỏ khỏi danh mục.
+    check(!parseSurchargeType("").has_value(), "reject empty SurchargeType");
+    check(!parseSurchargeType("   ").has_value(), "reject blank SurchargeType");
+    check(!parseSurchargeType(" THC").has_value(), "reject leading space SurchargeType");
+    check(!parseSurchargeType("THC ").has_value(), "reject trailing space SurchargeType");
+    check(!parseSurchargeType("thc").has_value(), "reject wrong case SurchargeType");
+    check(!parseSurchargeType("Other").has_value(), "reject removed Other");
+    check(!parseSurchargeType("Demurrage").has_value(), "reject removed Demurrage");
+    check(!parseSurchargeType("Detention").has_value(), "reject removed Detention");
+    check(!parseSurchargeType("StorageFee").has_value(), "reject removed StorageFee");
+
+    const auto invalidType = static_cast<SurchargeType>(99);
+    check(!isValidSurchargeType(invalidType), "out-of-range SurchargeType(99) rejected");
+    check(toString(invalidType).empty(), "out-of-range SurchargeType(99) toString empty");
+}
+
 } // namespace
 
 int main() {
     testBookingStatus();
     testShipmentStatus();
+    testSurchargeType();
 
     if (g_failedChecks != 0) {
         std::cerr << "StatusEnumsTest failed with " << g_failedChecks << " error(s).\n";
