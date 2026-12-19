@@ -174,5 +174,26 @@ endif()
 
 add_test(NAME UndoResultTest COMMAND undo_result_test)
 
+# Test Bước 7 (Trần Văn Phú): Hợp đồng IDataRepository và RAII TransactionScope
+add_executable(transaction_scope_test
+    tests/src/unit/undo/TransactionScopeTest.cpp
+)
+
+target_include_directories(transaction_scope_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+if(MSVC)
+    target_compile_options(transaction_scope_test PRIVATE /W4)
+else()
+    target_compile_options(transaction_scope_test PRIVATE -Wall -Wextra)
+    if(ENABLE_SANITIZERS)
+        target_compile_options(transaction_scope_test PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(transaction_scope_test PRIVATE -fsanitize=address,undefined)
+    endif()
+endif()
+
+add_test(NAME TransactionScopeTest COMMAND transaction_scope_test)
+
 # Nơi đăng ký các module con tiếp theo khi thành viên hoàn thiện code:
 # Lưu ý: tests/include/ chỉ dùng cho target kiểm thử (target_include_directories).
