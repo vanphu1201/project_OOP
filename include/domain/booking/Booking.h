@@ -10,7 +10,7 @@
 
 namespace logistics {
 
-// Thực thể Đặt chỗ vận chuyển (Booking).
+// Entity: Booking
 // Invariants:
 // - bookingId_, customerId_, shippingLineId_, routeId_ khác rỗng/khoảng trắng và bất biến sau khi khởi tạo (C-05, C-07).
 // - bookingDate_ bất biến (C-07).
@@ -19,7 +19,6 @@ namespace logistics {
 // - Trạng thái thuộc {Issued, Cancelled}; khởi tạo là Issued; chỉ chuyển một chiều
 //   sang Cancelled qua cancel() (EC-4: gọi lặp lại sẽ từ chối an toàn, giữ nguyên trạng thái).
 // - Không lộ setter phá bất biến hoặc tham chiếu không const vào cargoItems_.
-// - Rule of Zero: copy/move mặc định theo value semantics.
 class Booking {
 public:
     Booking(std::string bookingId,

@@ -1,37 +1,13 @@
 #include "domain/booking/Booking.h"
 
-#include <cctype>
+#include "domain/common/StringUtils.h"
+
 #include <stdexcept>
-#include <string_view>
 #include <utility>
 
 namespace logistics {
 
 namespace {
-
-std::string trimWhitespace(std::string_view input) {
-    std::size_t first = 0;
-    while (first < input.size() &&
-           std::isspace(static_cast<unsigned char>(input[first])) != 0) {
-        ++first;
-    }
-
-    std::size_t last = input.size();
-    while (last > first &&
-           std::isspace(static_cast<unsigned char>(input[last - 1])) != 0) {
-        --last;
-    }
-
-    return std::string(input.substr(first, last - first));
-}
-
-std::string validateNonBlankId(std::string_view value, const char* fieldName) {
-    std::string trimmed = trimWhitespace(value);
-    if (trimmed.empty()) {
-        throw std::invalid_argument(std::string(fieldName) + " must not be empty or whitespace.");
-    }
-    return trimmed;
-}
 
 DateTime validateCutOffTime(const DateTime& bookingDate, const DateTime& cutOffTime) {
     if (!(cutOffTime > bookingDate)) {
@@ -56,10 +32,10 @@ Booking::Booking(std::string bookingId,
                  DateTime bookingDate,
                  DateTime cutOffTime,
                  std::vector<CargoItem> cargoItems)
-    : bookingId_(validateNonBlankId(bookingId, "bookingId")),
-      customerId_(validateNonBlankId(customerId, "customerId")),
-      shippingLineId_(validateNonBlankId(shippingLineId, "shippingLineId")),
-      routeId_(validateNonBlankId(routeId, "routeId")),
+    : bookingId_(text::requireIdentifier(bookingId, "bookingId")),
+      customerId_(text::requireIdentifier(customerId, "customerId")),
+      shippingLineId_(text::requireIdentifier(shippingLineId, "shippingLineId")),
+      routeId_(text::requireIdentifier(routeId, "routeId")),
       bookingDate_(bookingDate),
       cutOffTime_(validateCutOffTime(bookingDate, cutOffTime)),
       cargoItems_(validateCargoItems(std::move(cargoItems))),
@@ -107,7 +83,7 @@ void Booking::cancel() {
 Money Booking::calculateTotalCargoValue() const {
     Money total(0);
     for (const CargoItem& item : cargoItems_) {
-        total += item.getAmount();
+        total = total + item.getAmount();
     }
     return total;
 }

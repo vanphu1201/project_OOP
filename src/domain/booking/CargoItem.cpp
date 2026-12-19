@@ -1,36 +1,12 @@
 #include "domain/booking/CargoItem.h"
 
-#include <cctype>
+#include "domain/common/StringUtils.h"
+
 #include <stdexcept>
-#include <string_view>
 
 namespace logistics {
 
 namespace {
-
-std::string trimWhitespace(std::string_view input) {
-    std::size_t first = 0;
-    while (first < input.size() &&
-           std::isspace(static_cast<unsigned char>(input[first])) != 0) {
-        ++first;
-    }
-
-    std::size_t last = input.size();
-    while (last > first &&
-           std::isspace(static_cast<unsigned char>(input[last - 1])) != 0) {
-        --last;
-    }
-
-    return std::string(input.substr(first, last - first));
-}
-
-std::string validateProductName(std::string_view productName) {
-    std::string trimmed = trimWhitespace(productName);
-    if (trimmed.empty()) {
-        throw std::invalid_argument("productName must not be empty or whitespace.");
-    }
-    return trimmed;
-}
 
 Money validatePositiveAmount(Money amount) {
     if (!(amount > Money(0))) {
@@ -42,7 +18,7 @@ Money validatePositiveAmount(Money amount) {
 } // namespace
 
 CargoItem::CargoItem(std::string productName, Money amount)
-    : productName_(validateProductName(productName)),
+    : productName_(text::requireNonBlank(productName, "productName")),
       amount_(validatePositiveAmount(amount)) {}
 
 const std::string& CargoItem::getProductName() const noexcept {
