@@ -32,10 +32,26 @@ endif()
 include(CTest)
 enable_testing()
 
-# Nơi đăng ký các module con khi thành viên hoàn thiện code ở các giai đoạn sau:
-# Ví dụ:
-#   add_subdirectory(src/domain/booking)
-#   add_subdirectory(src/infrastructure/clock)
-#   add_subdirectory(src/presentation/booking)
-#   add_subdirectory(tests/src/unit/booking)
+# Test Bước 1 (Trần Văn Phú): Role và DateTime
+add_executable(datetime_role_test
+    tests/src/unit/clock/DateTimeRoleTest.cpp
+)
+
+target_include_directories(datetime_role_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+if(MSVC)
+    target_compile_options(datetime_role_test PRIVATE /W4)
+else()
+    target_compile_options(datetime_role_test PRIVATE -Wall -Wextra)
+    if(ENABLE_SANITIZERS)
+        target_compile_options(datetime_role_test PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(datetime_role_test PRIVATE -fsanitize=address,undefined)
+    endif()
+endif()
+
+add_test(NAME DateTimeRoleTest COMMAND datetime_role_test)
+
+# Nơi đăng ký các module con tiếp theo khi thành viên hoàn thiện code:
 # Lưu ý: tests/include/ chỉ dùng cho target kiểm thử (target_include_directories).
