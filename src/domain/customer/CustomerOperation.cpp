@@ -1,43 +1,15 @@
 #include "domain/customer/CustomerOperation.h"
 
-#include <cctype>
+#include "domain/common/StringUtils.h"
+
 #include <stdexcept>
-#include <string_view>
 #include <utility>
 
 namespace logistics {
 
-namespace {
-
-std::string trimWhitespace(std::string_view input) {
-    std::size_t first = 0;
-    while (first < input.size() &&
-           std::isspace(static_cast<unsigned char>(input[first])) != 0) {
-        ++first;
-    }
-
-    std::size_t last = input.size();
-    while (last > first &&
-           std::isspace(static_cast<unsigned char>(input[last - 1])) != 0) {
-        --last;
-    }
-
-    return std::string(input.substr(first, last - first));
-}
-
-std::string validateNonBlankId(std::string_view value, const char* fieldName) {
-    std::string trimmed = trimWhitespace(value);
-    if (trimmed.empty()) {
-        throw std::invalid_argument(std::string(fieldName) + " must not be empty or whitespace.");
-    }
-    return trimmed;
-}
-
-} // namespace
-
 CustomerOperation::CustomerOperation(std::string customerId, std::string bookingId)
-    : customerId_(validateNonBlankId(customerId, "customerId")),
-      bookingId_(validateNonBlankId(bookingId, "bookingId")),
+    : customerId_(text::requireIdentifier(customerId, "customerId")),
+      bookingId_(text::requireIdentifier(bookingId, "bookingId")),
       status_(CustomerOperationStatus::InProgress),
       issuedDebitNoteId_(std::nullopt) {}
 
@@ -73,7 +45,7 @@ void CustomerOperation::markCompleted(std::string debitNoteId) {
     if (status_ != CustomerOperationStatus::InProgress) {
         throw std::logic_error("markCompleted is only allowed from InProgress.");
     }
-    std::string validatedDebitNoteId = validateNonBlankId(debitNoteId, "debitNoteId");
+    std::string validatedDebitNoteId = text::requireIdentifier(debitNoteId, "debitNoteId");
     
     issuedDebitNoteId_ = std::move(validatedDebitNoteId);
     status_ = CustomerOperationStatus::Completed;
@@ -84,7 +56,7 @@ void CustomerOperation::markCancelled(std::string debitNoteId) {
         throw std::logic_error(
             "markCancelled is only allowed from CancelledPendingDebitNote.");
     }
-    std::string validatedDebitNoteId = validateNonBlankId(debitNoteId, "debitNoteId");
+    std::string validatedDebitNoteId = text::requireIdentifier(debitNoteId, "debitNoteId");
     
     issuedDebitNoteId_ = std::move(validatedDebitNoteId);
     status_ = CustomerOperationStatus::Cancelled;

@@ -7,7 +7,7 @@
 
 namespace logistics {
 
-// Thực thể Theo dõi hoạt động khách hàng theo từng Booking (CustomerOperation).
+// Entity: CustomerOperation
 // Invariants:
 // - customerId_ và bookingId_ khác rỗng/khoảng trắng và bất biến sau khi tạo (C1-0, C1-10).
 // - Không sao chép trạng thái của Shipment (C1-13).
@@ -17,7 +17,6 @@ namespace logistics {
 //   + Completed hoặc Cancelled <=> issuedDebitNoteId_ khác rỗng (C1-15..C1-17).
 // - Chỉ cho phép đúng 3 phép chuyển trạng thái (C1-14) và bất biến hoàn toàn sau khi
 //   đạt trạng thái kết thúc (Completed / Cancelled) (C1-17).
-// - Rule of Zero: copy/move mặc định theo value semantics.
 class CustomerOperation {
 public:
     CustomerOperation(std::string customerId, std::string bookingId);
