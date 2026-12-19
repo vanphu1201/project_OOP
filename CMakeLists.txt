@@ -100,5 +100,30 @@ endif()
 
 add_test(NAME AuditLogEntryTest COMMAND audit_log_entry_test)
 
+# Test Bước 4 (Trần Văn Phú): IAuditLogger, FileAuditLogger (RAII), FakeAuditLogger
+add_executable(audit_logger_test
+    tests/src/unit/audit/AuditLoggerTest.cpp
+    src/domain/audit/AuditLogEntry.cpp
+    src/infrastructure/logging/FileAuditLogger.cpp
+    tests/src/fakes/FakeAuditLogger.cpp
+)
+
+target_include_directories(audit_logger_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/include
+)
+
+if(MSVC)
+    target_compile_options(audit_logger_test PRIVATE /W4)
+else()
+    target_compile_options(audit_logger_test PRIVATE -Wall -Wextra)
+    if(ENABLE_SANITIZERS)
+        target_compile_options(audit_logger_test PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(audit_logger_test PRIVATE -fsanitize=address,undefined)
+    endif()
+endif()
+
+add_test(NAME AuditLoggerTest COMMAND audit_logger_test)
+
 # Nơi đăng ký các module con tiếp theo khi thành viên hoàn thiện code:
 # Lưu ý: tests/include/ chỉ dùng cho target kiểm thử (target_include_directories).
