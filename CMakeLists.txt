@@ -83,7 +83,7 @@ target_include_directories(logistics_fcl PRIVATE
 )
 
 if(MSVC)
-    target_compile_options(logistics_fcl PRIVATE /W4)
+    target_compile_options(logistics_fcl PRIVATE /W4 /utf-8)
 else()
     target_compile_options(logistics_fcl PRIVATE -Wall -Wextra)
     if(ENABLE_SANITIZERS)
@@ -106,7 +106,7 @@ target_include_directories(datetime_role_test PRIVATE
 )
 
 if(MSVC)
-    target_compile_options(datetime_role_test PRIVATE /W4)
+    target_compile_options(datetime_role_test PRIVATE /W4 /utf-8)
 else()
     target_compile_options(datetime_role_test PRIVATE -Wall -Wextra)
     if(ENABLE_SANITIZERS)
@@ -131,7 +131,7 @@ target_include_directories(clock_test PRIVATE
 )
 
 if(MSVC)
-    target_compile_options(clock_test PRIVATE /W4)
+    target_compile_options(clock_test PRIVATE /W4 /utf-8)
 else()
     target_compile_options(clock_test PRIVATE -Wall -Wextra)
     if(ENABLE_SANITIZERS)
@@ -153,7 +153,7 @@ target_include_directories(audit_log_entry_test PRIVATE
 )
 
 if(MSVC)
-    target_compile_options(audit_log_entry_test PRIVATE /W4)
+    target_compile_options(audit_log_entry_test PRIVATE /W4 /utf-8)
 else()
     target_compile_options(audit_log_entry_test PRIVATE -Wall -Wextra)
     if(ENABLE_SANITIZERS)
@@ -178,7 +178,7 @@ target_include_directories(audit_logger_test PRIVATE
 )
 
 if(MSVC)
-    target_compile_options(audit_logger_test PRIVATE /W4)
+    target_compile_options(audit_logger_test PRIVATE /W4 /utf-8)
 else()
     target_compile_options(audit_logger_test PRIVATE -Wall -Wextra)
     if(ENABLE_SANITIZERS)
@@ -204,7 +204,7 @@ target_include_directories(audit_log_test PRIVATE
 )
 
 if(MSVC)
-    target_compile_options(audit_log_test PRIVATE /W4)
+    target_compile_options(audit_log_test PRIVATE /W4 /utf-8)
 else()
     target_compile_options(audit_log_test PRIVATE -Wall -Wextra)
     if(ENABLE_SANITIZERS)
@@ -227,7 +227,7 @@ target_include_directories(undo_result_test PRIVATE
 )
 
 if(MSVC)
-    target_compile_options(undo_result_test PRIVATE /W4)
+    target_compile_options(undo_result_test PRIVATE /W4 /utf-8)
 else()
     target_compile_options(undo_result_test PRIVATE -Wall -Wextra)
     if(ENABLE_SANITIZERS)
@@ -248,7 +248,7 @@ target_include_directories(transaction_scope_test PRIVATE
 )
 
 if(MSVC)
-    target_compile_options(transaction_scope_test PRIVATE /W4)
+    target_compile_options(transaction_scope_test PRIVATE /W4 /utf-8)
 else()
     target_compile_options(transaction_scope_test PRIVATE -Wall -Wextra)
     if(ENABLE_SANITIZERS)
@@ -276,7 +276,7 @@ target_include_directories(undo_service_test PRIVATE
 )
 
 if(MSVC)
-    target_compile_options(undo_service_test PRIVATE /W4)
+    target_compile_options(undo_service_test PRIVATE /W4 /utf-8)
 else()
     target_compile_options(undo_service_test PRIVATE -Wall -Wextra)
     if(ENABLE_SANITIZERS)
@@ -312,7 +312,7 @@ target_include_directories(nvdh_undo_commands_test PRIVATE
 )
 
 if(MSVC)
-    target_compile_options(nvdh_undo_commands_test PRIVATE /W4)
+    target_compile_options(nvdh_undo_commands_test PRIVATE /W4 /utf-8)
 else()
     target_compile_options(nvdh_undo_commands_test PRIVATE -Wall -Wextra)
     if(ENABLE_SANITIZERS)
@@ -345,7 +345,7 @@ target_include_directories(nvct_undo_commands_test PRIVATE
 )
 
 if(MSVC)
-    target_compile_options(nvct_undo_commands_test PRIVATE /W4)
+    target_compile_options(nvct_undo_commands_test PRIVATE /W4 /utf-8)
 else()
     target_compile_options(nvct_undo_commands_test PRIVATE -Wall -Wextra)
     if(ENABLE_SANITIZERS)
@@ -375,7 +375,7 @@ target_include_directories(undo_audit_menu_test PRIVATE
 )
 
 if(MSVC)
-    target_compile_options(undo_audit_menu_test PRIVATE /W4)
+    target_compile_options(undo_audit_menu_test PRIVATE /W4 /utf-8)
 else()
     target_compile_options(undo_audit_menu_test PRIVATE -Wall -Wextra)
     if(ENABLE_SANITIZERS)
