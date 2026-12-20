@@ -19,6 +19,8 @@ namespace logistics {
 
 namespace {
 
+constexpr std::int64_t kMaxCargoItemsPerBooking = 1000;
+
 // Đọc một dòng từ stream, bỏ '\r' cuối dòng (tương thích CRLF/LF); trả false khi gặp EOF.
 bool readLine(std::istream& input, std::string& out) {
     if (!std::getline(input, out)) {
@@ -340,36 +342,41 @@ void BookingMenu::handleCreateBookingAndShipment(const std::string& rawRoleCode,
         output << "Loi nhap lieu: So luong dong hang hoa phai la so nguyen >= 1.\n";
         return;
     }
+    if (itemCount > kMaxCargoItemsPerBooking) {
+        output << "Loi nhap lieu: So luong dong hang hoa vuot qua gioi han cho phep (toi da "
+               << kMaxCargoItemsPerBooking << ").\n";
+        return;
+    }
 
     std::vector<CargoItem> cargoItems;
-    cargoItems.reserve(static_cast<std::size_t>(itemCount));
-    for (std::int64_t i = 0; i < itemCount; ++i) {
-        std::string productName;
-        std::string rawAmount;
+    try {
+        cargoItems.reserve(static_cast<std::size_t>(itemCount));
+        for (std::int64_t i = 0; i < itemCount; ++i) {
+            std::string productName;
+            std::string rawAmount;
 
-        output << "Nhap ten hang hoa #" << (i + 1) << ": ";
-        if (!readLine(input, productName)) {
-            output << "\nDa huy thao tac do ket thuc luong nhap.\n";
-            return;
-        }
-        output << "Nhap gia tri hang hoa #" << (i + 1) << " (so nguyen duong): ";
-        if (!readLine(input, rawAmount)) {
-            output << "\nDa huy thao tac do ket thuc luong nhap.\n";
-            return;
-        }
+            output << "Nhap ten hang hoa #" << (i + 1) << ": ";
+            if (!readLine(input, productName)) {
+                output << "\nDa huy thao tac do ket thuc luong nhap.\n";
+                return;
+            }
+            output << "Nhap gia tri hang hoa #" << (i + 1) << " (so nguyen duong): ";
+            if (!readLine(input, rawAmount)) {
+                output << "\nDa huy thao tac do ket thuc luong nhap.\n";
+                return;
+            }
 
-        std::int64_t amountValue = 0;
-        if (!parseStrictInt64(rawAmount, amountValue)) {
-            output << "Loi nhap lieu: Gia tri hang hoa phai la so nguyen hop le.\n";
-            return;
-        }
+            std::int64_t amountValue = 0;
+            if (!parseStrictInt64(rawAmount, amountValue)) {
+                output << "Loi nhap lieu: Gia tri hang hoa phai la so nguyen hop le.\n";
+                return;
+            }
 
-        try {
             cargoItems.emplace_back(std::move(productName), Money(amountValue));
-        } catch (const std::exception& ex) {
-            output << "Loi nhap lieu hang hoa: " << ex.what() << '\n';
-            return;
         }
+    } catch (const std::exception& ex) {
+        output << "Loi nhap lieu hang hoa: " << ex.what() << '\n';
+        return;
     }
 
     std::string correlationId;

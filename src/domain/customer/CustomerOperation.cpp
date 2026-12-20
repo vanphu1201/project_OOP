@@ -46,7 +46,7 @@ void CustomerOperation::markCompleted(std::string debitNoteId) {
         throw std::logic_error("markCompleted is only allowed from InProgress.");
     }
     std::string validatedDebitNoteId = text::requireIdentifier(debitNoteId, "debitNoteId");
-    
+
     issuedDebitNoteId_ = std::move(validatedDebitNoteId);
     status_ = CustomerOperationStatus::Completed;
 }
@@ -57,7 +57,7 @@ void CustomerOperation::markCancelled(std::string debitNoteId) {
             "markCancelled is only allowed from CancelledPendingDebitNote.");
     }
     std::string validatedDebitNoteId = text::requireIdentifier(debitNoteId, "debitNoteId");
-    
+
     issuedDebitNoteId_ = std::move(validatedDebitNoteId);
     status_ = CustomerOperationStatus::Cancelled;
 }

@@ -812,11 +812,14 @@ BookingShipmentResult BookingShipmentService::assignContainer(
     const std::string shipmentAfterSnap = snapshotShipment(updatedShipment);
     const std::string containerAfterSnap = snapshotContainer(updatedContainer);
 
+    std::unique_ptr<AllocateContainerCommand> undoCommand;
     try {
         TransactionScope scope(repository_);
         repository_.saveShipment(updatedShipment);
         repository_.saveContainer(updatedContainer);
         if (undoService_ != nullptr) {
+            undoCommand = std::make_unique<AllocateContainerCommand>(
+                repository_, *cleanShipmentId, *cleanContainerId);
             undoService_->reserveCapacity(Role::NVDH);
         }
         scope.commit();
@@ -835,10 +838,7 @@ BookingShipmentResult BookingShipmentService::assignContainer(
     }
 
     if (undoService_ != nullptr) {
-        undoService_->registerCommand(
-            Role::NVDH,
-            std::make_unique<AllocateContainerCommand>(
-                repository_, *cleanShipmentId, *cleanContainerId));
+        undoService_->registerCommand(Role::NVDH, std::move(undoCommand));
     }
 
     const bool logged = auditLog_.recordSuccess(
@@ -1436,10 +1436,13 @@ BookingShipmentResult BookingShipmentService::recordSurcharge(
 
     const std::string shipmentAfterSnap = snapshotShipment(updatedShipment);
 
+    std::unique_ptr<RecordSurchargeCommand> undoCommand;
     try {
         TransactionScope scope(repository_);
         repository_.saveShipment(updatedShipment);
         if (undoService_ != nullptr) {
+            undoCommand = std::make_unique<RecordSurchargeCommand>(
+                repository_, *cleanShipmentId, surchargeType);
             undoService_->reserveCapacity(Role::NVDH);
         }
         scope.commit();
@@ -1455,10 +1458,7 @@ BookingShipmentResult BookingShipmentService::recordSurcharge(
     }
 
     if (undoService_ != nullptr) {
-        undoService_->registerCommand(
-            Role::NVDH,
-            std::make_unique<RecordSurchargeCommand>(
-                repository_, *cleanShipmentId, surchargeType));
+        undoService_->registerCommand(Role::NVDH, std::move(undoCommand));
     }
 
     const bool logged = auditLog_.recordSuccess(

@@ -142,11 +142,17 @@ Shipment Shipment::rehydrate(std::string shipmentId,
             break;
     }
 
-    // Kiểm tra bất biến danh sách phụ phí: recordedAt >= createdAt và không trùng SurchargeType (C-24).
+    // Kiểm tra bất biến danh sách phụ phí: recordedAt >= createdAt,
+    // nếu Cancelled thì recordedAt <= cancelledAt, và không trùng SurchargeType (C-24).
     for (std::size_t i = 0; i < surcharges.size(); ++i) {
         if (surcharges[i].getRecordedAt() < createdAt) {
             throw std::invalid_argument(
                 "Surcharge recordedAt must not be earlier than Shipment createdAt.");
+        }
+        if (status == ShipmentStatus::Cancelled && cancelledAt.has_value() &&
+            surcharges[i].getRecordedAt() > *cancelledAt) {
+            throw std::invalid_argument(
+                "Cancelled Shipment surcharge recordedAt must not be later than cancelledAt.");
         }
         for (std::size_t j = i + 1; j < surcharges.size(); ++j) {
             if (surcharges[i].getSurchargeType() == surcharges[j].getSurchargeType()) {
