@@ -247,7 +247,7 @@ int main() {
                     if (!readLine(std::cin, nextRole)) {
                         break;
                     }
-                    rawRoleCode = trimCopy(nextRole);
+                    rawRoleCode = nextRole;
                 } else if (choice == "9") {
                     repository.persistAll();
                     std::cout << "Da luu du lieu thanh cong vao " << dataDir.string() << ".\n";
