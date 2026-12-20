@@ -1,0 +1,4 @@
+ROUTE01|Cat Lai - Singapore|900|LINE01
+ROUTE02|Hai Phong - Hong Kong|1200|LINE01;LINE02
+ROUTE03|Cat Lai - Port Klang|1500|LINE02
+ROUTE04|Da Nang - Busan|2800|LINE03

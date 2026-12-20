@@ -1,0 +1,12 @@
+BKG-0001|KH01|InProgress|
+BKG-0002|KH02|InProgress|
+BKG-0003|KH03|InProgress|
+BKG-0004|KH04|InProgress|
+BKG-0005|KH05|InProgress|
+BKG-0006|KH06|InProgress|
+BKG-0007|KH01|InProgress|
+BKG-0008|KH02|InProgress|
+BKG-0009|KH03|Completed|DN009
+BKG-0010|KH07|CancelledPendingDebitNote|
+BKG-0011|KH08|Cancelled|DN011
+BKG-0012|KH04|InProgress|
