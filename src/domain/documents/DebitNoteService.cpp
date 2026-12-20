@@ -332,6 +332,7 @@ DebitNoteOperationResult DebitNoteService::createDraftDebitNote(const std::strin
     }
 
     std::vector<DebitNoteFeeItem> feeItems;
+    bool committed = false;
     try {
         if (status == ShipmentStatus::Cancelled) {
             const std::optional<Money>& cancellationFee = shipment->getCancellationFee();
@@ -339,6 +340,10 @@ DebitNoteOperationResult DebitNoteService::createDraftDebitNote(const std::strin
                 throw std::logic_error("Cancelled shipment is missing a positive cancellation fee.");
             }
             feeItems.emplace_back("CANCELLATION_FEE", "Cancellation Fee", *cancellationFee);
+            for (const SurchargeRecord& surcharge : shipment->getSurcharges()) {
+                const std::string code(toString(surcharge.getSurchargeType()));
+                feeItems.emplace_back("SURCHARGE_" + code, "Surcharge - " + code, surcharge.getAmount());
+            }
         } else {
             const ShippingRoute* route = repository_.findShippingRouteById(shipment->getRouteId());
             if (route == nullptr) {
@@ -404,6 +409,7 @@ DebitNoteOperationResult DebitNoteService::createDraftDebitNote(const std::strin
             TransactionScope scope(repository_);
             repository_.addDebitNote(std::move(debitNote));
             scope.commit();
+            committed = true;
         }
 
         undoService_.registerCommand(Role::NVCT, std::move(undoCmd));
@@ -415,14 +421,29 @@ DebitNoteOperationResult DebitNoteService::createDraftDebitNote(const std::strin
             AuditActionKind::Create,
             {AffectedObjectChange("DebitNote", *cleanDebitNoteId, "", afterSnap)});
 
+        if (!logged) {
+            return DebitNoteOperationResult::failure(
+                kOpCreateDraft,
+                *cleanDebitNoteId,
+                std::nullopt,
+                false,
+                "Draft DebitNote created and committed, but audit logging failed (EC-17).");
+        }
         return DebitNoteOperationResult::success(
             kOpCreateDraft,
             *cleanDebitNoteId,
             std::nullopt,
-            logged,
-            logged ? "Draft DebitNote created."
-                   : "Draft DebitNote created, but audit logging failed (EC-17).");
+            true,
+            "Draft DebitNote created.");
     } catch (const std::exception& ex) {
+        if (committed) {
+            return DebitNoteOperationResult::failure(
+                kOpCreateDraft,
+                *cleanDebitNoteId,
+                std::nullopt,
+                false,
+                std::string("Draft DebitNote committed, but post-commit step failed: ") + ex.what());
+        }
         const std::string shipSnap = "status=" + std::string(toString(status));
         return rejectWithAudit(
             auditLog_,
@@ -548,6 +569,8 @@ DebitNoteOperationResult DebitNoteService::addAdjustment(const std::string& rawR
             "Target fee item not found on DebitNote.");
     }
 
+    bool committed = false;
+    bool adjustmentApplied = false;
     try {
         const AdjustmentNote note(
             *cleanAdjustmentId,
@@ -565,9 +588,15 @@ DebitNoteOperationResult DebitNoteService::addAdjustment(const std::string& rawR
         std::string afterSnap;
         {
             TransactionScope scope(repository_);
-            dn->addAdjustment(note);
-            afterSnap = snapshotDebitNote(*dn);
+            DebitNote* txDn = repository_.findDebitNoteById(*cleanDebitNoteId);
+            if (txDn == nullptr || !txDn->isDraft()) {
+                throw std::logic_error("Draft DebitNote is unavailable inside transaction.");
+            }
+            txDn->addAdjustment(note);
+            adjustmentApplied = true;
+            afterSnap = snapshotDebitNote(*txDn);
             scope.commit();
+            committed = true;
         }
 
         undoService_.registerCommand(Role::NVCT, std::move(undoCmd));
@@ -579,14 +608,40 @@ DebitNoteOperationResult DebitNoteService::addAdjustment(const std::string& rawR
             AuditActionKind::Update,
             {AffectedObjectChange("DebitNote", *cleanDebitNoteId, beforeSnap, afterSnap)});
 
+        if (!logged) {
+            return DebitNoteOperationResult::failure(
+                kOpAddAdjustment,
+                *cleanDebitNoteId,
+                *cleanAdjustmentId,
+                false,
+                "AdjustmentNote added and committed, but audit logging failed (EC-17).");
+        }
         return DebitNoteOperationResult::success(
             kOpAddAdjustment,
             *cleanDebitNoteId,
             *cleanAdjustmentId,
-            logged,
-            logged ? "AdjustmentNote added to draft DebitNote."
-                   : "AdjustmentNote added, but audit logging failed (EC-17).");
+            true,
+            "AdjustmentNote added to draft DebitNote.");
     } catch (const std::exception& ex) {
+        if (!committed && adjustmentApplied) {
+            DebitNote* rollbackDn = repository_.findDebitNoteById(*cleanDebitNoteId);
+            if (rollbackDn != nullptr && rollbackDn->isDraft()) {
+                for (const AdjustmentNote& existing : rollbackDn->adjustments()) {
+                    if (existing.adjustmentId() == *cleanAdjustmentId) {
+                        (void)rollbackDn->removeAdjustment(*cleanAdjustmentId);
+                        break;
+                    }
+                }
+            }
+        }
+        if (committed) {
+            return DebitNoteOperationResult::failure(
+                kOpAddAdjustment,
+                *cleanDebitNoteId,
+                *cleanAdjustmentId,
+                false,
+                std::string("AdjustmentNote committed, but post-commit step failed: ") + ex.what());
+        }
         return rejectWithAudit(
             auditLog_,
             roleCode,
@@ -694,6 +749,7 @@ DebitNoteOperationResult DebitNoteService::issueDebitNote(const std::string& raw
             "Issued DebitNote ID already exists.");
     }
 
+    bool committed = false;
     try {
         const std::string bookingId = draft->shipmentId();
         auto issued = std::make_unique<DebitNote>(
@@ -719,6 +775,7 @@ DebitNoteOperationResult DebitNoteService::issueDebitNote(const std::string& raw
             }
 
             scope.commit();
+            committed = true;
         }
 
         std::vector<AffectedObjectChange> auditChanges{
@@ -736,14 +793,29 @@ DebitNoteOperationResult DebitNoteService::issueDebitNote(const std::string& raw
             AuditActionKind::Replace,
             std::move(auditChanges));
 
+        if (!logged) {
+            return DebitNoteOperationResult::failure(
+                kOpIssueDebitNote,
+                *cleanIssuedId,
+                std::nullopt,
+                false,
+                "DebitNote issued and committed, but audit logging failed (EC-17).");
+        }
         return DebitNoteOperationResult::success(
             kOpIssueDebitNote,
             *cleanIssuedId,
             std::nullopt,
-            logged,
-            logged ? "DebitNote issued successfully."
-                   : "DebitNote issued, but audit logging failed (EC-17).");
+            true,
+            "DebitNote issued successfully.");
     } catch (const std::exception& ex) {
+        if (committed) {
+            return DebitNoteOperationResult::failure(
+                kOpIssueDebitNote,
+                *cleanIssuedId,
+                std::nullopt,
+                false,
+                std::string("DebitNote issued and committed, but post-commit step failed: ") + ex.what());
+        }
         return rejectWithAudit(
             auditLog_,
             roleCode,
