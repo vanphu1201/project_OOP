@@ -1,0 +1,34 @@
+# Bằng chứng chạy ASan/UBSan (CMake + CTest) — Trần Văn Phú (YCTC5)
+# Ngày ghi nhận: 20/12/2026
+# Lệnh thực thi:
+#   cmake -S . -B build-asan -DENABLE_SANITIZERS=ON
+#   cmake --build build-asan
+#   ctest --test-dir build-asan --output-on-failure
+
+Test project /tmp/repo_phu_asan/build-asan
+      Start  1: DateTimeRoleTest
+ 1/11 Test  #1: DateTimeRoleTest .................   Passed    0.01 sec
+      Start  2: ClockTest
+ 2/11 Test  #2: ClockTest ........................   Passed    0.01 sec
+      Start  3: AuditLogEntryTest
+ 3/11 Test  #3: AuditLogEntryTest ................   Passed    0.01 sec
+      Start  4: AuditLoggerTest
+ 4/11 Test  #4: AuditLoggerTest ..................   Passed    0.01 sec
+      Start  5: AuditLogTest
+ 5/11 Test  #5: AuditLogTest .....................   Passed    0.01 sec
+      Start  6: UndoResultTest
+ 6/11 Test  #6: UndoResultTest ...................   Passed    0.01 sec
+      Start  7: TransactionScopeTest
+ 7/11 Test  #7: TransactionScopeTest .............   Passed    0.01 sec
+      Start  8: UndoServiceTest
+ 8/11 Test  #8: UndoServiceTest ..................   Passed    0.01 sec
+      Start  9: NvdhUndoCommandsTest
+ 9/11 Test  #9: NvdhUndoCommandsTest .............   Passed    0.01 sec
+      Start 10: NvctUndoCommandsTest
+10/11 Test #10: NvctUndoCommandsTest .............   Passed    0.01 sec
+      Start 11: UndoAuditMenuTest
+11/11 Test #11: UndoAuditMenuTest ................   Passed    0.01 sec
+
+100% tests passed, 0 tests failed out of 11
+
+Total Test time (real) =   0.13 sec
