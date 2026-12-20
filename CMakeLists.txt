@@ -70,6 +70,9 @@ add_executable(logistics_fcl
     src/infrastructure/persistence/codecs/ShipmentCodec.cpp
     src/infrastructure/persistence/codecs/DebitNoteCodec.cpp
     src/infrastructure/persistence/codecs/TariffCodec.cpp
+    src/infrastructure/persistence/codecs/ContainerCodec.cpp       
+    src/infrastructure/persistence/codecs/ShippingLineCodec.cpp    
+    src/infrastructure/persistence/codecs/ShippingRouteCodec.cpp   
     # Presentation
     src/presentation/undo/UndoAuditMenu.cpp
     src/presentation/booking/BookingMenu.cpp
