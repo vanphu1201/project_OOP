@@ -33,11 +33,13 @@ template <typename T>
 void restoreValues(
     std::unordered_map<std::string, std::unique_ptr<T>>& target,
     const std::unordered_map<std::string, T>& snapshot) {
-    target.clear();
-    target.reserve(snapshot.size());
+    std::unordered_map<std::string, std::unique_ptr<T>> temp;
+    temp.reserve(snapshot.size());
     for (const auto& [id, value] : snapshot) {
-        target.emplace(id, std::make_unique<T>(value));
+        temp.emplace(id, std::make_unique<T>(value));
     }
+    // Chỉ hoán đổi sau khi toàn bộ bản sao đã cấp phát thành công
+    target.swap(temp);
 }
 
 template <typename T>
@@ -73,7 +75,24 @@ std::string makeTariffKey(const Tariff& tariff) {
 
 } // namespace
 
-//  1. Quản lý giao dịch 
+struct FakeDataRepository::Snapshot {
+    std::unordered_map<std::string, Customer> customers;
+    std::unordered_map<std::string, Booking> bookings;
+    std::unordered_map<std::string, Shipment> shipments;
+    std::unordered_map<std::string, CustomerOperation> customerOperations;
+    std::unordered_map<std::string, Container> containers;
+    std::unordered_map<std::string, ShippingLine> shippingLines;
+    std::unordered_map<std::string, ShippingRoute> shippingRoutes;
+    std::unordered_map<std::string, Tariff> tariffs;
+
+    std::unordered_set<std::string> addedDebitNoteIds;
+    std::unordered_map<std::string, std::unique_ptr<DebitNote>> removedDraftDebitNotes;
+};
+
+FakeDataRepository::FakeDataRepository() = default;
+FakeDataRepository::~FakeDataRepository() = default;
+
+// 1. Quản lý giao dịch
 
 void FakeDataRepository::beginTransaction() {
     if (inTransaction_) {
@@ -143,7 +162,7 @@ void FakeDataRepository::clearTransactionState() noexcept {
     inTransaction_ = false;
 }
 
-//   2. Các Entity nghiệp vụ cấp gốc
+// 2. Các Entity nghiệp vụ cấp gốc
 
 // Customer
 Customer* FakeDataRepository::findCustomerById(const std::string& id) {
@@ -280,7 +299,7 @@ bool FakeDataRepository::removeDraftDebitNote(const std::string& debitNoteId) {
     return true;
 }
 
-//  3. Danh mục vận tải và biểu phí 
+// 3. Danh mục vận tải và biểu phí
 
 // ShippingLine
 ShippingLine* FakeDataRepository::findShippingLineById(const std::string& id) {
