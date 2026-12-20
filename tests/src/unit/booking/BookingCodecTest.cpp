@@ -107,6 +107,19 @@ void testRoundTripNestedDelimitersAndDuplicateCargoItems() {
               "Booking total cargo value preserved (C-23)");
     }
 
+    // P2-06: Gọi trực tiếp deserializeLine() với '\r' cuối dòng và UTF-8 BOM "\xEF\xBB\xBF".
+    {
+        const std::string rawLine = BookingCodec::serializeLine(issued);
+        check(sameBooking(issued, BookingCodec::deserializeLine(rawLine + "\r")),
+              "P2-06: BookingCodec::deserializeLine strips trailing CR");
+        check(sameBooking(issued,
+                          BookingCodec::deserializeLine(std::string("\xEF\xBB\xBF") + rawLine)),
+              "P2-06: BookingCodec::deserializeLine strips UTF-8 BOM prefix");
+        check(sameBooking(issued,
+                          BookingCodec::deserializeLine(std::string("\xEF\xBB\xBF") + rawLine + "\r")),
+              "P2-06: BookingCodec::deserializeLine strips both UTF-8 BOM and trailing CR");
+    }
+
     std::ostringstream out;
     BookingCodec::writeAll(out, originals);
     std::istringstream in(out.str());

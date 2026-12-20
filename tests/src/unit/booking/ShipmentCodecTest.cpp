@@ -150,6 +150,20 @@ void testRoundTripAllFiveStatusesAndNestedDelimiters() {
         check(sameShipment(orig, decoded), "Shipment single-line round-trip exact");
     }
 
+    // P2-06: Gọi trực tiếp deserializeLine() với '\r' cuối dòng và UTF-8 BOM "\xEF\xBB\xBF".
+    for (const Shipment& orig : {sIssued, sInTransit}) {
+        const std::string rawLine = ShipmentCodec::serializeLine(orig);
+        check(sameShipment(orig, ShipmentCodec::deserializeLine(rawLine + "\r")),
+              "P2-06: ShipmentCodec::deserializeLine strips trailing CR");
+        check(sameShipment(orig,
+                           ShipmentCodec::deserializeLine(std::string("\xEF\xBB\xBF") + rawLine)),
+              "P2-06: ShipmentCodec::deserializeLine strips UTF-8 BOM prefix");
+        check(sameShipment(orig,
+                           ShipmentCodec::deserializeLine(
+                               std::string("\xEF\xBB\xBF") + rawLine + "\r")),
+              "P2-06: ShipmentCodec::deserializeLine strips both UTF-8 BOM and trailing CR");
+    }
+
     // Stream round-trip.
     std::ostringstream out;
     ShipmentCodec::writeAll(out, originals);

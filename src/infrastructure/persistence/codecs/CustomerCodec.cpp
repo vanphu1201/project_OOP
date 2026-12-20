@@ -48,6 +48,7 @@ std::string CustomerCodec::serializeLine(const Customer& customer) {
 }
 
 Customer CustomerCodec::deserializeLine(std::string_view line) {
+    line = codec_utils::normalizeCodecLine(line);
     const std::vector<std::string> fields = codec_utils::splitEscapedCodecFields(line, '|');
     if (fields.size() != kCustomerFieldCount) {
         throw std::runtime_error("Corrupted Customer codec line: expected 3 fields.");

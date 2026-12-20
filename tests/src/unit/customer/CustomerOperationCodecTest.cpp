@@ -87,6 +87,21 @@ void testRoundTripAllFourStatuses() {
         check(sameOperation(originals[i], loaded[i]), "CustomerOperation round-trip exact");
     }
 
+    // P2-06: Gọi trực tiếp deserializeLine() với '\r' cuối dòng và UTF-8 BOM "\xEF\xBB\xBF".
+    for (const CustomerOperation& orig : {opInProgress, opCompleted}) {
+        const std::string rawLine = CustomerOperationCodec::serializeLine(orig);
+        check(sameOperation(orig, CustomerOperationCodec::deserializeLine(rawLine + "\r")),
+              "P2-06: CustomerOperationCodec::deserializeLine strips trailing CR");
+        check(sameOperation(orig,
+                            CustomerOperationCodec::deserializeLine(
+                                std::string("\xEF\xBB\xBF") + rawLine)),
+              "P2-06: CustomerOperationCodec::deserializeLine strips UTF-8 BOM prefix");
+        check(sameOperation(orig,
+                            CustomerOperationCodec::deserializeLine(
+                                std::string("\xEF\xBB\xBF") + rawLine + "\r")),
+              "P2-06: CustomerOperationCodec::deserializeLine strips both UTF-8 BOM and trailing CR");
+    }
+
     // Kiểm tra lưu / ghi đè / đọc file và lỗi thư mục.
     TempDirGuard guard("logistics_fcl_customer_op_codec_test");
     const std::filesystem::path filePath = guard.dir / "customer_operations.dat";

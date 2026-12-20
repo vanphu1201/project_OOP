@@ -77,6 +77,7 @@ std::string BookingCodec::serializeLine(const Booking& booking) {
 }
 
 Booking BookingCodec::deserializeLine(std::string_view line) {
+    line = codec_utils::normalizeCodecLine(line);
     // Tầng 1: tách '|' trên chuỗi còn nguyên escape.
     const std::vector<std::string> fields = codec_utils::splitEscapedCodecFields(line, '|');
     if (fields.size() != kBookingFieldCount) {

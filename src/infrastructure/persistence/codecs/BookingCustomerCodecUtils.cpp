@@ -103,6 +103,17 @@ std::vector<std::string> splitEscapedCodecFields(std::string_view input, char de
     return parts;
 }
 
+std::string_view normalizeCodecLine(std::string_view line) noexcept {
+    constexpr std::string_view kUtf8Bom("\xEF\xBB\xBF", 3);
+    if (line.size() >= kUtf8Bom.size() && line.substr(0, kUtf8Bom.size()) == kUtf8Bom) {
+        line.remove_prefix(kUtf8Bom.size());
+    }
+    if (!line.empty() && line.back() == '\r') {
+        line.remove_suffix(1);
+    }
+    return line;
+}
+
 std::int64_t parseStrictInt64(std::string_view text) {
     if (text.empty()) {
         throw std::runtime_error("Invalid integer field: empty string.");
@@ -150,7 +161,16 @@ std::int64_t parseStrictInt64(std::string_view text) {
 std::vector<std::string> readNonEmptyCodecLines(std::istream& in) {
     std::vector<std::string> lines;
     std::string line;
+    bool isFirstLine = true;
     while (std::getline(in, line)) {
+        if (isFirstLine) {
+            isFirstLine = false;
+            constexpr std::string_view kUtf8Bom("\xEF\xBB\xBF", 3);
+            if (line.size() >= kUtf8Bom.size() &&
+                std::string_view(line).substr(0, kUtf8Bom.size()) == kUtf8Bom) {
+                line.erase(0, kUtf8Bom.size());
+            }
+        }
         if (!line.empty() && line.back() == '\r') {
             line.pop_back();
         }

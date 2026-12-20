@@ -78,6 +78,28 @@ void testRoundTripStreamAndSpecialCharacters() {
         check(sameCustomer(orig, decoded), "single-line Customer round-trip exact");
     }
 
+    // P2-06: Gọi trực tiếp deserializeLine() với '\r' cuối dòng và UTF-8 BOM "\xEF\xBB\xBF".
+    {
+        const Customer& target = originals[0];
+        const std::string rawLine = CustomerCodec::serializeLine(target);
+        check(sameCustomer(target, CustomerCodec::deserializeLine(rawLine + "\r")),
+              "P2-06: CustomerCodec::deserializeLine strips trailing CR");
+        check(sameCustomer(target, CustomerCodec::deserializeLine(std::string("\xEF\xBB\xBF") + rawLine)),
+              "P2-06: CustomerCodec::deserializeLine strips UTF-8 BOM prefix");
+        check(sameCustomer(target,
+                           CustomerCodec::deserializeLine(std::string("\xEF\xBB\xBF") + rawLine + "\r")),
+              "P2-06: CustomerCodec::deserializeLine strips both UTF-8 BOM and trailing CR");
+
+        std::istringstream bomStream(std::string("\xEF\xBB\xBF") + rawLine + "\r\n");
+        const std::vector<Customer> bomLoaded = CustomerCodec::readAll(bomStream);
+        check(bomLoaded.size() == 1 && sameCustomer(target, bomLoaded[0]),
+              "P2-06: CustomerCodec::readAll handles UTF-8 BOM with CRLF");
+
+        std::istringstream bomOnlyStream("\xEF\xBB\xBF\r\n");
+        check(CustomerCodec::readAll(bomOnlyStream).empty(),
+              "P2-06: CustomerCodec::readAll treats BOM-only file as empty");
+    }
+
     // Round-trip danh sách qua stream (kèm CRLF và dòng trống).
     std::ostringstream out;
     CustomerCodec::writeAll(out, originals);

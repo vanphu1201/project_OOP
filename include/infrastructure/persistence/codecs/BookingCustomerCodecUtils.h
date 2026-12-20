@@ -27,6 +27,10 @@ std::string unescapeCodecField(std::string_view input);
 // Ném std::runtime_error nếu chuỗi kết thúc bằng dấu '\' treo.
 std::vector<std::string> splitEscapedCodecFields(std::string_view input, char delimiter);
 
+// Chuẩn hóa dòng codec đầu vào: loại bỏ UTF-8 BOM ("\xEF\xBB\xBF") ở đầu dòng
+// và ký tự '\r' ở cuối dòng (tương thích CRLF/LF khi gọi trực tiếp deserializeLine()).
+std::string_view normalizeCodecLine(std::string_view line) noexcept;
+
 // Phân tích số nguyên 64-bit chặt chẽ (không khoảng trắng đầu/cuối, không ký tự dư, chống tràn số).
 // Ném std::runtime_error nếu chuỗi không hợp lệ.
 std::int64_t parseStrictInt64(std::string_view text);
