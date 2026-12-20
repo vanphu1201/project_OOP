@@ -520,9 +520,11 @@ void testRehydrateValidAndInvalidCases() {
             "SHP-R5B", "LINE-1", "ROUTE-1", std::string("CONT-04"),
             ShipmentStatus::Cancelled, t0,
             std::nullopt, std::nullopt, std::nullopt, t0,
-            {}, Money(150000));
+            {s0}, Money(150000));
         check(attached.getContainerId() == std::optional<std::string>("CONT-04"),
               "rehydrate Cancelled with container still attached");
+        check(attached.getSurcharges().size() == 1,
+              "rehydrate Cancelled allows surcharge with recordedAt == cancelledAt");
     }
 
     // Các ca vi phạm bất biến phải bị từ chối bằng std::invalid_argument.
@@ -625,6 +627,16 @@ void testRehydrateValidAndInvalidCases() {
                 {s0, SurchargeRecord(SurchargeType::THC, Money(5000), t1)}, std::nullopt);
         },
         "rehydrate rejects duplicate SurchargeType");
+
+    checkThrows<std::invalid_argument>(
+        [&] {
+            (void)Shipment::rehydrate(
+                "SHP-BAD11", "LINE-1", "ROUTE-1", std::nullopt,
+                ShipmentStatus::Cancelled, t0,
+                std::nullopt, std::nullopt, std::nullopt, t1,
+                {SurchargeRecord(SurchargeType::THC, Money(1000), t2)}, Money(100000));
+        },
+        "rehydrate rejects Cancelled surcharge with recordedAt > cancelledAt");
 }
 
 } // namespace

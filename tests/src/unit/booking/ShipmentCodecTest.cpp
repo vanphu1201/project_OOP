@@ -302,6 +302,51 @@ void testCorruptedAndInvalidData() {
             [&] { ShipmentCodec::writeAll(nullOut, std::vector<const Shipment*>{nullptr}); },
             "writeAll rejects null Shipment pointer");
     }
+
+    // Cancelled có surcharge.recordedAt > cancelledAt phải bị từ chối khi deserialize.
+    checkThrows<std::invalid_argument>(
+        [] {
+            (void)ShipmentCodec::deserializeLine(
+                "SHP-1|LINE-1|ROUTE-1||Cancelled|2026-12-19 08:00:00||||2026-12-19 09:00:00|500000|"
+                "THC,100000,2026-12-19 09:00:01,late");
+        },
+        "ShipmentCodec rejects Cancelled surcharge with recordedAt > cancelledAt");
+
+    // Tràn int64 ở cancellationFee / surcharge amount, dòng cuối không có '\n',
+    // escape lồng nhau cực đoan, lỗi ostream badbit và lỗi saveToFile không để sót .tmp.
+    checkThrows<std::runtime_error>(
+        [] {
+            (void)ShipmentCodec::deserializeLine(
+                "SHP-1|LINE-1|ROUTE-1||Cancelled|2026-12-19 08:00:00||||2026-12-19 09:00:00|9223372036854775808|");
+        },
+        "ShipmentCodec rejects int64 overflow in cancellationFee");
+    {
+        const DateTime t0(2026, 12, 19, 8, 0, 0);
+        Shipment tricky("SHP-ESC", "LINE-1", "ROUTE-1", t0);
+        tricky.addSurcharge(SurchargeRecord(
+            SurchargeType::THC,
+            Money(1000),
+            t0,
+            std::string("X\\\\|Y\\\\\\|Z\\\\;W\\\\,Q\\nLit\nReal\\")));
+        const std::string line = ShipmentCodec::serializeLine(tricky);
+        std::istringstream noNewlineIn(line);
+        const std::vector<Shipment> loaded = ShipmentCodec::readAll(noNewlineIn);
+        check(loaded.size() == 1 && sameShipment(loaded[0], tricky),
+              "ShipmentCodec round-trips nested consecutive backslashes without trailing newline");
+
+        std::ostringstream badOut;
+        badOut.setstate(std::ios::badbit);
+        checkThrows<std::runtime_error>(
+            [&] { ShipmentCodec::writeAll(badOut, std::vector<Shipment>{tricky}); },
+            "ShipmentCodec::writeAll rejects badbit ostream");
+
+        TempDirGuard guard("logistics_fcl_shipment_codec_err_test");
+        checkThrows<std::runtime_error>(
+            [&] { ShipmentCodec::saveToFile(guard.dir, std::vector<Shipment>{tricky}); },
+            "ShipmentCodec::saveToFile rejects directory target");
+        check(!std::filesystem::exists(std::filesystem::path(guard.dir.string() + ".tmp")),
+              "ShipmentCodec::saveToFile leaves no .tmp on failure");
+    }
 }
 
 } // namespace

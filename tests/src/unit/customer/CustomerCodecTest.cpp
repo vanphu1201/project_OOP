@@ -1,9 +1,12 @@
 #include "infrastructure/persistence/codecs/CustomerCodec.h"
 
+#include "infrastructure/persistence/codecs/BookingCustomerCodecUtils.h"
+
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -209,6 +212,139 @@ void testCorruptedAndInvalidData() {
             [&] { CustomerCodec::writeAll(nullOut, nullList); },
             "writeAll rejects null Customer pointer");
     }
+
+    // Lỗi ostream badbit khi ghi và dòng cuối không có '\n' khi đọc.
+    {
+        std::ostringstream badOut;
+        badOut.setstate(std::ios::badbit);
+        const std::vector<Customer> single = {Customer("KH-BAD", "Test", "0901234567")};
+        checkThrows<std::runtime_error>(
+            [&] { CustomerCodec::writeAll(badOut, single); },
+            "CustomerCodec::writeAll rejects badbit ostream");
+    }
+    {
+        std::istringstream noTrailingNewline("KH-01|Nguyen Van A|0901234567");
+        const std::vector<Customer> loaded = CustomerCodec::readAll(noTrailingNewline);
+        check(loaded.size() == 1 && loaded[0].getCustomerId() == "KH-01",
+              "CustomerCodec::readAll handles final line without trailing newline");
+    }
+}
+
+void testCodecUtilsEdgeCases() {
+    using namespace logistics::codec_utils;
+
+    // 1. parseStrictInt64: đúng biên INT64_MAX / INT64_MIN, tràn số, '+', '-', rỗng, khoảng trắng.
+    check(parseStrictInt64("9223372036854775807") == std::numeric_limits<std::int64_t>::max(),
+          "parseStrictInt64 parses INT64_MAX");
+    check(parseStrictInt64("-9223372036854775808") == std::numeric_limits<std::int64_t>::min(),
+          "parseStrictInt64 parses INT64_MIN");
+    check(parseStrictInt64("0") == 0, "parseStrictInt64 parses 0");
+    check(parseStrictInt64("-0") == 0, "parseStrictInt64 parses -0");
+
+    checkThrows<std::runtime_error>(
+        [] { (void)parseStrictInt64("9223372036854775808"); },
+        "parseStrictInt64 rejects INT64_MAX + 1 overflow");
+    checkThrows<std::runtime_error>(
+        [] { (void)parseStrictInt64("-9223372036854775809"); },
+        "parseStrictInt64 rejects INT64_MIN - 1 underflow");
+    checkThrows<std::runtime_error>(
+        [] { (void)parseStrictInt64("+100"); },
+        "parseStrictInt64 rejects leading '+'");
+    checkThrows<std::runtime_error>(
+        [] { (void)parseStrictInt64("-"); },
+        "parseStrictInt64 rejects standalone '-'");
+    checkThrows<std::runtime_error>(
+        [] { (void)parseStrictInt64(""); },
+        "parseStrictInt64 rejects empty");
+    checkThrows<std::runtime_error>(
+        [] { (void)parseStrictInt64(" 100"); },
+        "parseStrictInt64 rejects leading space");
+    checkThrows<std::runtime_error>(
+        [] { (void)parseStrictInt64("100 "); },
+        "parseStrictInt64 rejects trailing space");
+
+    // 2. Escape lồng nhau: nhiều dấu '\\' liên tiếp trước delimiter, "\\n" literal vs '\n' thật.
+    {
+        // "A\\\\|B" có 2 backslash (đã escape thành \\\\) nên '|' là delimiter thật -> tách 2 trường.
+        const auto splitEven = splitEscapedCodecFields("A\\\\|B", '|');
+        check(splitEven.size() == 2 &&
+                  unescapeCodecField(splitEven[0]) == "A\\" &&
+                  unescapeCodecField(splitEven[1]) == "B",
+              "splitEscapedCodecFields splits on delimiter after even backslashes (\\\\|)");
+
+        // "A\\\\\\|B" có 3 backslash (\\\\ rồi \|) nên '|' bị escape -> giữ nguyên 1 trường "A\\|B".
+        const auto splitOdd = splitEscapedCodecFields("A\\\\\\|B", '|');
+        check(splitOdd.size() == 1 && unescapeCodecField(splitOdd[0]) == "A\\|B",
+              "splitEscapedCodecFields keeps escaped delimiter after odd backslashes (\\\\\\|)");
+
+        // Phân biệt chuỗi chữ đen "\\n" (2 ký tự) với ký tự xuống dòng thật '\n' (1 ký tự).
+        const std::string literalBackslashN = "\\n";
+        const std::string realNewline = "\n";
+        const std::string escLit = escapeCodecField(literalBackslashN);
+        const std::string escReal = escapeCodecField(realNewline);
+        check(escLit == "\\\\n" && escReal == "\\n" && escLit != escReal,
+              "escapeCodecField distinguishes literal \\n from real newline");
+        check(unescapeCodecField(escLit) == literalBackslashN,
+              "unescapeCodecField round-trips literal \\n");
+        check(unescapeCodecField(escReal) == realNewline,
+              "unescapeCodecField round-trips real newline");
+
+        // Round-trip tổng hợp qua CustomerCodec với tổ hợp \\\\|, \\\\\\|, \\n và \n thật.
+        const Customer tricky("KH-ESC", "A\\|B\\\\|C\\nLiteral\nReal\rCR\\", "0901234567");
+        const Customer decoded = CustomerCodec::deserializeLine(CustomerCodec::serializeLine(tricky));
+        check(sameCustomer(tricky, decoded),
+              "CustomerCodec round-trips complex consecutive backslashes and newlines");
+    }
+
+    // 3. readNonEmptyCodecLines: dòng cuối không có '\n' và lỗi badbit.
+    {
+        std::istringstream in("line1\r\n\r\nline2");
+        const auto lines = readNonEmptyCodecLines(in);
+        check(lines.size() == 2 && lines[0] == "line1" && lines[1] == "line2",
+              "readNonEmptyCodecLines preserves final line without trailing newline");
+    }
+    {
+        std::istringstream badIn("line1\n");
+        badIn.setstate(std::ios::badbit);
+        checkThrows<std::runtime_error>(
+            [&] { (void)readNonEmptyCodecLines(badIn); },
+            "readNonEmptyCodecLines throws on badbit stream");
+    }
+
+    // 4. Lỗi ghi file (thư mục hoặc file cha là regular file) không để sót tệp .tmp.
+    {
+        TempDirGuard guard("logistics_fcl_codec_utils_err_test");
+        const std::filesystem::path blockerFile = guard.dir / "not_a_dir";
+        {
+            std::ofstream out(blockerFile, std::ios::binary);
+            out << "block";
+        }
+        const std::filesystem::path impossibleTarget = blockerFile / "customers.dat";
+        checkThrows<std::runtime_error>(
+            [&] { writeFileAtomically(impossibleTarget, "data\n"); },
+            "writeFileAtomically fails when parent path is a regular file");
+        check(!std::filesystem::exists(std::filesystem::path(guard.dir.string() + ".tmp")),
+              "no stray .tmp file left on parent creation failure");
+
+        // Ghi lỗi lên đường dẫn là thư mục không tạo hoặc để sót .tmp.
+        checkThrows<std::runtime_error>(
+            [&] { writeFileAtomically(guard.dir, "data\n"); },
+            "writeFileAtomically rejects directory target");
+        check(!std::filesystem::exists(std::filesystem::path(guard.dir.string() + ".tmp")),
+              "no stray .tmp file left when target is directory");
+
+        // Ghi lỗi khi đích .tmp bị chặn bởi một thư mục cùng tên "<target>.tmp" -> không làm hỏng tệp đích cũ.
+        const std::filesystem::path existingTarget = guard.dir / "protected.dat";
+        writeFileAtomically(existingTarget, "OLD_CONTENT\n");
+        const std::filesystem::path blockedTmpDir = std::filesystem::path(existingTarget.string() + ".tmp");
+        std::filesystem::create_directory(blockedTmpDir);
+        checkThrows<std::runtime_error>(
+            [&] { writeFileAtomically(existingTarget, "NEW_CONTENT\n"); },
+            "writeFileAtomically fails cleanly when temp file cannot be opened");
+        const auto preserved = readLinesFromCodecFile(existingTarget);
+        check(preserved.has_value() && preserved->size() == 1 && (*preserved)[0] == "OLD_CONTENT",
+              "existing target file remains intact when atomic write fails");
+    }
 }
 
 } // namespace
@@ -217,6 +353,7 @@ int main() {
     testRoundTripStreamAndSpecialCharacters();
     testFilePersistenceAndAtomicOverwrite();
     testCorruptedAndInvalidData();
+    testCodecUtilsEdgeCases();
 
     if (g_failedChecks != 0) {
         std::cerr << "CustomerCodecTest failed with " << g_failedChecks << " error(s).\n";

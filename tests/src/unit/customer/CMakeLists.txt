@@ -73,6 +73,7 @@ function(logistics_add_customer_codec_test target_name source_file)
     add_test(NAME ${target_name} COMMAND ${target_name})
 endfunction()
 
+logistics_add_customer_unit_test(string_utils_test StringUtilsTest.cpp)
 logistics_add_customer_unit_test(customer_test CustomerTest.cpp)
 logistics_add_customer_unit_test(customer_operation_status_test CustomerOperationStatusTest.cpp)
 logistics_add_customer_unit_test(customer_operation_test CustomerOperationTest.cpp)

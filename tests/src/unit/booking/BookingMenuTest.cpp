@@ -420,11 +420,15 @@ void testBoundaryCases() {
         "6\r\nBKG-404\r\n\r\n"
         "1\r\nKH-01\r\nLINE-1\r\nROUTE-1\r\n2026-02-30 10:00:00\r\n"
         "1\r\nKH-01\r\nLINE-1\r\nROUTE-1\r\n2026-12-25 10:00:00\r\n0\r\n"
+        "1\r\nKH-01\r\nLINE-1\r\nROUTE-1\r\n2026-12-25 10:00:00\r\n999999999999999\r\n"
         "1\r\nKH-01\r\nLINE-1\r\nROUTE-1\r\n2026-12-25 10:00:00\r\n1\r\nHang\r\n12abc\r\n"
+        "1\r\nKH-01\r\nLINE-1\r\nROUTE-1\r\n2026-12-25 10:00:00\r\n1\r\nHang\r\n9223372036854775808\r\n"
         "1\r\nKH-01\r\nLINE-1\r\nROUTE-1\r\n2026-12-25 10:00:00\r\n1\r\nHang\r\n0\r\n"
         "3\r\nBKG-0001\r\n99\r\n"
         "4\r\nBKG-0001\r\n-500\r\n"
+        "4\r\nBKG-0001\r\n9223372036854775808\r\n"
         "5\r\nBKG-0001\r\nTHC\r\n-100\r\n"
+        "5\r\nBKG-0001\r\nTHC\r\n9223372036854775808\r\n"
         "88\r\n"
         "0\r\n");
     std::ostringstream out;
@@ -437,15 +441,41 @@ void testBoundaryCases() {
     check(contains(text, "Loi nhap lieu thoi diem cat mang:"), "boundary: invalid DateTime caught");
     check(contains(text, "So luong dong hang hoa phai la so nguyen >= 1"),
           "boundary: zero cargo count rejected");
+    check(contains(text, "So luong dong hang hoa vuot qua gioi han cho phep"),
+          "boundary: huge itemCount 999999999999999 rejected safely without bad_alloc");
     check(contains(text, "Gia tri hang hoa phai la so nguyen hop le"),
-          "boundary: non-digit cargo amount rejected");
+          "boundary: non-digit & int64-overflow cargo amount rejected");
     check(contains(text, "Loi nhap lieu hang hoa:"), "boundary: zero CargoItem amount caught");
     check(contains(text, "Trang thai dich khong hop le"), "boundary: invalid target status rejected");
     check(contains(text, "Loi nhap lieu phi huy:"), "boundary: negative Money fee caught");
+    check(contains(text, "Phi huy phai la so nguyen hop le"),
+          "boundary: int64-overflow cancellation fee rejected");
     check(contains(text, "Loi nhap lieu so tien phu phi:"), "boundary: negative surcharge Money caught");
+    check(contains(text, "So tien phu phi phai la so nguyen hop le"),
+          "boundary: int64-overflow surcharge amount rejected");
     check(contains(text, "Lua chon khong hop le."), "boundary: invalid menu choice handled");
 
-    // EOF ngay đầu và giữa các luồng nhiều dòng (không lặp vô hạn).
+    // Tiếng Việt UTF-8 kèm CRLF ở tên hàng hóa và mô tả phụ phí.
+    {
+        std::istringstream utf8CrlfIn(
+            "1\r\nKH-01\r\nLINE-1\r\nROUTE-1\r\n2026-12-25 10:00:00\r\n1\r\n"
+            "Gạo ST25 xuất khẩu\r\n250000\r\nCORR-UTF8-1\r\n"
+            "5\r\nBKG-0001\r\nTHC\r\n120000\r\nPhí xếp dỡ cảng Cát Lái\r\nCORR-UTF8-2\r\n"
+            "0\r\n");
+        std::ostringstream utf8CrlfOut;
+        menu.run("NVDH", utf8CrlfIn, utf8CrlfOut);
+        const Booking* bUtf8 = repo.findBookingById("BKG-0001");
+        const Shipment* sUtf8 = repo.findShipmentById("BKG-0001");
+        check(bUtf8 != nullptr && bUtf8->getCargoItems().size() == 1 &&
+                  bUtf8->getCargoItems()[0].getProductName() == "Gạo ST25 xuất khẩu",
+              "boundary: UTF-8 Vietnamese cargo name preserved with CRLF");
+        check(sUtf8 != nullptr && sUtf8->getSurcharges().size() == 1 &&
+                  sUtf8->getSurcharges()[0].getDescription() ==
+                      std::optional<std::string>("Phí xếp dỡ cảng Cát Lái"),
+              "boundary: UTF-8 Vietnamese surcharge description preserved with CRLF");
+    }
+
+    // EOF ngay đầu và giữa các luồng phụ (assign, advance, cancel, surcharge, create).
     {
         std::istringstream eofIn("");
         std::ostringstream eofOut;
@@ -457,6 +487,34 @@ void testBoundaryCases() {
         std::ostringstream eofMidOut;
         menu.run("NVDH", eofMid, eofMidOut);
         check(contains(eofMidOut.str(), "Da huy thao tac"), "boundary: EOF mid-cargo cancels safely");
+    }
+    {
+        std::istringstream eofAssign("2\nBKG-0001\n");
+        std::ostringstream eofAssignOut;
+        menu.run("NVDH", eofAssign, eofAssignOut);
+        check(contains(eofAssignOut.str(), "Da huy thao tac"),
+              "boundary: EOF mid-assign cancels safely");
+    }
+    {
+        std::istringstream eofAdv("3\nBKG-0001\n1\n");
+        std::ostringstream eofAdvOut;
+        menu.run("NVDH", eofAdv, eofAdvOut);
+        check(contains(eofAdvOut.str(), "Da huy thao tac"),
+              "boundary: EOF at advance correlationId cancels safely");
+    }
+    {
+        std::istringstream eofCancel("4\nBKG-0001\n");
+        std::ostringstream eofCancelOut;
+        menu.run("NVDH", eofCancel, eofCancelOut);
+        check(contains(eofCancelOut.str(), "Da huy thao tac"),
+              "boundary: EOF mid-cancel cancels safely");
+    }
+    {
+        std::istringstream eofSur("5\nBKG-0001\nTHC\n10000\n");
+        std::ostringstream eofSurOut;
+        menu.run("NVDH", eofSur, eofSurOut);
+        check(contains(eofSurOut.str(), "Da huy thao tac"),
+              "boundary: EOF mid-surcharge cancels safely");
     }
 }
 
@@ -520,6 +578,11 @@ void testViolationCases() {
             "3\nBKG-0001\nCancelled\nCORR-ADV-CANCEL\n"
             "4\nBKG-0001\n0\nCORR-ZERO-FEE\n"
             "6\nBKG-0001\n   \n"
+            "1\nKH-01\nLINE-1\nROUTE-1\n2026-12-25\n1\nHang\n1000\n   \t \n"
+            "2\nBKG-0001\nCONT-01\n   \n"
+            "3\nBKG-0001\n1\n   \n"
+            "4\nBKG-0001\n10000\n   \n"
+            "5\nBKG-0001\nTHC\n10000\n\n   \n"
             "0\n");
         std::ostringstream out;
         menu.run("NVDH", in, out);
@@ -529,7 +592,17 @@ void testViolationCases() {
         check(contains(text, "BI TU CHOI [InvalidStateTransition]"),
               "violation: invalid state transition rejected");
         check(contains(text, "Loi tra cuu Booking & Shipment:"),
-              "violation: blank correlationId caught safely");
+              "violation: blank correlationId caught safely on find");
+        check(contains(text, "Loi tao Booking & Shipment:"),
+              "violation: blank correlationId caught safely on create");
+        check(contains(text, "Loi gan container:"),
+              "violation: blank correlationId caught safely on assign");
+        check(contains(text, "Loi chuyen trang thai Shipment:"),
+              "violation: blank correlationId caught safely on advance");
+        check(contains(text, "Loi huy Booking & Shipment:"),
+              "violation: blank correlationId caught safely on cancel");
+        check(contains(text, "Loi ghi nhan phu phi:"),
+              "violation: blank correlationId caught safely on surcharge");
         check(auditLog.findByCorrelationId("CORR-BAD-SSOT").size() == 1,
               "violation: bad SSOT surcharge logged in AuditLog");
         check(auditLog.findByCorrelationId("CORR-ZERO-FEE").size() == 1,

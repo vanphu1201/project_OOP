@@ -367,7 +367,21 @@ void testBoundaryCases() {
         check(contains(out.str(), "Khong co ho so khach hang nao."), "boundary: empty list message");
     }
 
-    // EOF ngay đầu luồng và giữa luồng tạo khách hàng (không treo vòng lặp).
+    // Tiếng Việt UTF-8 kèm CRLF khi tạo và cập nhật hồ sơ khách hàng.
+    {
+        std::istringstream utf8In(
+            "1\r\nKH-UTF8\r\nNguyễn Thị Ánh\r\n0911223344\r\nCORR-UTF8-C\r\n"
+            "2\r\nKH-UTF8\r\ny\r\nNguyễn Thị Ánh Dương\r\nn\r\nCORR-UTF8-U\r\n"
+            "0\r\n");
+        std::ostringstream utf8Out;
+        menu.run("NVDH", utf8In, utf8Out);
+        const Customer* saved = repo.findCustomerById("KH-UTF8");
+        check(saved != nullptr && saved->getFullName() == "Nguyễn Thị Ánh Dương" &&
+                  saved->getPhoneNumber() == "0911223344",
+              "boundary: UTF-8 Vietnamese customer name preserved with CRLF");
+    }
+
+    // EOF ngay đầu luồng và tại các prompt phụ (create, update y/n thứ hai, query).
     {
         std::istringstream eofIn("");
         std::ostringstream eofOut;
@@ -379,6 +393,27 @@ void testBoundaryCases() {
         std::ostringstream eofMidOut;
         menu.run("NVDH", eofMid, eofMidOut);
         check(contains(eofMidOut.str(), "Da huy thao tac"), "boundary: EOF mid-create cancels safely");
+    }
+    {
+        std::istringstream eofUpdYn2("2\nKH-EMPTY\nn\n");
+        std::ostringstream eofUpdYn2Out;
+        menu.run("NVDH", eofUpdYn2, eofUpdYn2Out);
+        check(contains(eofUpdYn2Out.str(), "Da huy thao tac"),
+              "boundary: EOF at second y/n prompt in update cancels safely");
+    }
+    {
+        std::istringstream eofUpdPhone("2\nKH-EMPTY\nn\ny\n");
+        std::ostringstream eofUpdPhoneOut;
+        menu.run("NVDH", eofUpdPhone, eofUpdPhoneOut);
+        check(contains(eofUpdPhoneOut.str(), "Da huy thao tac"),
+              "boundary: EOF at new phone prompt in update cancels safely");
+    }
+    {
+        std::istringstream eofQuery("5\nKH-EMPTY\nCompleted\n");
+        std::ostringstream eofQueryOut;
+        menu.run("NVCT", eofQuery, eofQueryOut);
+        check(contains(eofQueryOut.str(), "Da huy thao tac"),
+              "boundary: EOF at query correlationId cancels safely");
     }
 }
 
@@ -438,13 +473,17 @@ void testViolationCases() {
             "1\nKH-BADPHONE\nTen\n12345\nCORR-BAD-PHONE\n"
             "5\nKH-01\nInTransit\nCORR-EC1-13\n"
             "3\nKH-01\n   \n"
+            "1\nKH-NEW2\nTen Moi\n0901234567\n  \t \n"
+            "2\nKH-01\ny\nTen Sua\nn\n   \n"
             "0\n");
         std::ostringstream out;
         menu.run("NVDH", in, out);
         const std::string text = out.str();
         check(contains(text, "BI TU CHOI [InvalidInput]"), "violation: EC1-2 & bad phone rejected");
         check(contains(text, "[InvalidFilterStatus]"), "violation: EC1-13 invalid filter rejected");
-        check(contains(text, "Loi tra cuu khach hang:"), "violation: blank correlationId caught safely");
+        check(contains(text, "Loi tra cuu khach hang:"), "violation: blank correlationId caught safely on find");
+        check(contains(text, "Loi tao khach hang:"), "violation: blank correlationId caught safely on create");
+        check(contains(text, "Loi cap nhat khach hang:"), "violation: blank correlationId caught safely on update");
         check(auditLog.findByCorrelationId("CORR-EC1-13").size() == 1,
               "violation: EC1-13 logged in AuditLog");
     }

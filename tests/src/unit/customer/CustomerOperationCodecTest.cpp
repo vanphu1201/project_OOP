@@ -169,6 +169,29 @@ void testCorruptedAndInconsistentData() {
             },
             "writeAll rejects null pointer");
     }
+
+    // Dòng cuối không có '\n', lỗi ostream badbit và lỗi saveToFile không để sót .tmp.
+    {
+        std::istringstream noNewlineIn("BKG-99|KH-99|Completed|DN-99");
+        const std::vector<CustomerOperation> loaded = CustomerOperationCodec::readAll(noNewlineIn);
+        check(loaded.size() == 1 && loaded[0].getBookingId() == "BKG-99" &&
+                  loaded[0].getStatus() == CustomerOperationStatus::Completed &&
+                  loaded[0].getIssuedDebitNoteId() == std::optional<std::string>("DN-99"),
+              "CustomerOperationCodec::readAll handles final line without trailing newline");
+
+        std::ostringstream badOut;
+        badOut.setstate(std::ios::badbit);
+        checkThrows<std::runtime_error>(
+            [&] { CustomerOperationCodec::writeAll(badOut, loaded); },
+            "CustomerOperationCodec::writeAll rejects badbit ostream");
+
+        TempDirGuard guard("logistics_fcl_customer_op_codec_err_test");
+        checkThrows<std::runtime_error>(
+            [&] { CustomerOperationCodec::saveToFile(guard.dir, loaded); },
+            "CustomerOperationCodec::saveToFile rejects directory target");
+        check(!std::filesystem::exists(std::filesystem::path(guard.dir.string() + ".tmp")),
+              "CustomerOperationCodec::saveToFile leaves no .tmp on failure");
+    }
 }
 
 } // namespace

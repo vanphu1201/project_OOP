@@ -240,6 +240,54 @@ void testCorruptedAndInvalidData() {
             [&] { BookingCodec::writeAll(nullOut, std::vector<const Booking*>{nullptr}); },
             "writeAll rejects null Booking pointer");
     }
+
+    // Escape lồng nhau với nhiều backslash trước delimiter, dòng cuối không có '\n',
+    // tràn int64, lỗi ostream badbit và lỗi saveToFile không để sót .tmp.
+    {
+        const DateTime tBook(2026, 12, 20, 8, 30, 0);
+        const DateTime tCut(2026, 12, 22, 17, 0, 0);
+        const Booking tricky(
+            "BKG-ESC",
+            "KH-01",
+            "LINE-1",
+            "ROUTE-1",
+            tBook,
+            tCut,
+            {
+                CargoItem("A\\|B\\\\|C\\;D\\\\;E\\,F\\\\,G\\nLit\nReal\\", Money(100)),
+                CargoItem("\\\\\\|\\\\\\;\\\\\\,", Money(200))
+            });
+        const std::string line = BookingCodec::serializeLine(tricky);
+        std::istringstream noNewlineIn(line);
+        const std::vector<Booking> loaded = BookingCodec::readAll(noNewlineIn);
+        check(loaded.size() == 1 && sameBooking(loaded[0], tricky),
+              "BookingCodec round-trips nested consecutive backslashes without trailing newline");
+
+        std::ostringstream badOut;
+        badOut.setstate(std::ios::badbit);
+        checkThrows<std::runtime_error>(
+            [&] { BookingCodec::writeAll(badOut, std::vector<Booking>{tricky}); },
+            "BookingCodec::writeAll rejects badbit ostream");
+
+        TempDirGuard guard("logistics_fcl_booking_codec_err_test");
+        checkThrows<std::runtime_error>(
+            [&] { BookingCodec::saveToFile(guard.dir, std::vector<Booking>{tricky}); },
+            "BookingCodec::saveToFile rejects directory target");
+        check(!std::filesystem::exists(std::filesystem::path(guard.dir.string() + ".tmp")),
+              "BookingCodec::saveToFile leaves no .tmp on failure");
+    }
+    checkThrows<std::runtime_error>(
+        [] {
+            (void)BookingCodec::deserializeLine(
+                "BKG-01|KH-01|LINE-1|ROUTE-1|2026-12-20 08:00:00|2026-12-21 08:00:00|Issued|Rice,9223372036854775808");
+        },
+        "BookingCodec rejects int64 overflow in CargoItem amount");
+    checkThrows<std::runtime_error>(
+        [] {
+            (void)BookingCodec::deserializeLine(
+                "BKG-01|KH-01|LINE-1|ROUTE-1|2026-12-20 08:00:00|2026-12-21 08:00:00|Issued|Rice,+100");
+        },
+        "BookingCodec rejects leading '+' in CargoItem amount");
 }
 
 } // namespace
