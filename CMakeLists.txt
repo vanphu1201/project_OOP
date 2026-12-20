@@ -9,9 +9,73 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # Tùy chọn bật AddressSanitizer và UndefinedBehaviorSanitizer (GCC/Clang)
 option(ENABLE_SANITIZERS "Enable ASan and UBSan when supported" OFF)
 
-# Target thực thi chính (Composition Root)
+# Target thực thi chính (Composition Root — đầy đủ 3 tầng Presentation / Domain Core / Infrastructure)
 add_executable(logistics_fcl
     src/main.cpp
+    # Domain: Audit & Undo (Trần Văn Phú)
+    src/domain/audit/AuditLogEntry.cpp
+    src/domain/audit/AuditLog.cpp
+    src/domain/undo/UndoResult.cpp
+    src/domain/undo/UndoService.cpp
+    src/domain/undo/commands/RecordSurchargeCommand.cpp
+    src/domain/undo/commands/AllocateContainerCommand.cpp
+    src/domain/undo/commands/CreateDraftDebitNoteCommand.cpp
+    src/domain/undo/commands/CreateAdjustmentCommand.cpp
+    # Domain: Booking & Customer (Nguyễn Anh Phúc)
+    src/domain/booking/CargoItem.cpp
+    src/domain/booking/Booking.cpp
+    src/domain/booking/SurchargeRecord.cpp
+    src/domain/booking/Shipment.cpp
+    src/domain/booking/BookingShipmentService.cpp
+    src/domain/customer/Customer.cpp
+    src/domain/customer/CustomerOperation.cpp
+    src/domain/customer/CustomerOperationView.cpp
+    src/domain/customer/CustomerOperationQueryResult.cpp
+    src/domain/customer/CustomerProfileService.cpp
+    src/domain/customer/CustomerOperationService.cpp
+    src/domain/customer/CustomerOperationQueryService.cpp
+    # Domain: Transport (Nguyễn Thị Hồng Vân)
+    src/domain/transport/Container.cpp
+    src/domain/transport/ShippingLine.cpp
+    src/domain/transport/ShippingRoute.cpp
+    src/domain/transport/ContainerService.cpp
+    src/domain/transport/DelaySummaryReport.cpp
+    src/domain/transport/ScheduleDelayWarning.cpp
+    src/domain/transport/ShipmentScheduleMonitor.cpp
+    # Domain: Fees & Import (Phạm Phương Vy)
+    src/domain/fees/Money.cpp
+    src/domain/fees/DemDetTier.cpp
+    src/domain/fees/Tariff.cpp
+    src/domain/fees/FreightFeeCalculator.cpp
+    src/domain/fees/DemDetFeeCalculator.cpp
+    src/domain/import/ImportReport.cpp
+    src/domain/import/ImportValidator.cpp
+    src/domain/import/ImportService.cpp
+    # Domain: Documents (Lâm Thanh Trúc)
+    src/domain/documents/AdjustmentNote.cpp
+    src/domain/documents/DebitNote.cpp
+    src/domain/documents/DemDetAlertService.cpp
+    src/domain/documents/DebitNoteService.cpp
+    # Infrastructure
+    src/infrastructure/clock/SystemClock.cpp
+    src/infrastructure/clock/SimulatedClock.cpp
+    src/infrastructure/logging/FileAuditLogger.cpp
+    src/infrastructure/csv/CSVReader.cpp
+    src/infrastructure/persistence/codecs/FileDataRepository.cpp
+    src/infrastructure/persistence/codecs/BookingCustomerCodecUtils.cpp
+    src/infrastructure/persistence/codecs/CustomerCodec.cpp
+    src/infrastructure/persistence/codecs/CustomerOperationCodec.cpp
+    src/infrastructure/persistence/codecs/BookingCodec.cpp
+    src/infrastructure/persistence/codecs/ShipmentCodec.cpp
+    src/infrastructure/persistence/codecs/DebitNoteCodec.cpp
+    # Presentation
+    src/presentation/undo/UndoAuditMenu.cpp
+    src/presentation/booking/BookingMenu.cpp
+    src/presentation/customer/CustomerMenu.cpp
+    src/presentation/transport/TransportMenu.cpp
+    src/presentation/documents/DocumentsMenu.cpp
+    src/presentation/fees/TariffMenu.cpp
+    src/presentation/import/ImportMenu.cpp
 )
 
 target_include_directories(logistics_fcl PRIVATE
