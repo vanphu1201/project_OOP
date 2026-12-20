@@ -96,7 +96,7 @@ FakeDataRepository::~FakeDataRepository() = default;
 
 void FakeDataRepository::beginTransaction() {
     if (inTransaction_) {
-        throw std::logic_error("Transaction is already active");
+        throw std::logic_error("Giao dich dang hoat dong, khong the mo chong");
     }
 
     auto snap = std::make_unique<Snapshot>();
@@ -115,17 +115,17 @@ void FakeDataRepository::beginTransaction() {
 
 void FakeDataRepository::commit() {
     if (!inTransaction_) {
-        throw std::logic_error("No active transaction to commit");
+        throw std::logic_error("Khong co giao dich nao dang hoat dong de xac nhan (commit)");
     }
     if (failOnCommit_) {
-        throw std::runtime_error("Simulated commit failure in FakeDataRepository");
+        throw std::runtime_error("Loi mo phong khi commit trong FakeDataRepository");
     }
     clearTransactionState();
 }
 
 void FakeDataRepository::rollback() {
     if (!inTransaction_ || !snapshot_) {
-        throw std::logic_error("No active transaction to rollback");
+        throw std::logic_error("Khong co giao dich nao dang hoat dong de hoan tac (rollback)");
     }
 
     restoreValues(customers_, snapshot_->customers);
@@ -270,11 +270,11 @@ std::vector<const DebitNote*> FakeDataRepository::getAllDebitNotes() const {
 }
 void FakeDataRepository::addDebitNote(std::unique_ptr<DebitNote> debitNote) {
     if (!debitNote) {
-        throw std::invalid_argument("DebitNote pointer must not be null");
+        throw std::invalid_argument("Con tro DebitNote khong duoc rong (null)");
     }
     const std::string id = debitNote->debitNoteId();
     if (debitNotes_.find(id) != debitNotes_.end()) {
-        throw std::invalid_argument("DebitNote already exists with id: " + id);
+        throw std::invalid_argument("DebitNote da ton tai voi ma: " + id);
     }
     debitNotes_.emplace(id, std::move(debitNote));
     if (inTransaction_ && snapshot_) {
@@ -287,7 +287,7 @@ bool FakeDataRepository::removeDraftDebitNote(const std::string& debitNoteId) {
         return false;
     }
     if (!it->second->isDraft()) {
-        throw std::logic_error("Only draft DebitNote can be removed: " + debitNoteId);
+        throw std::logic_error("Chi duoc xoa DebitNote o trang thai nhap: " + debitNoteId);
     }
     if (inTransaction_ && snapshot_) {
         // Nếu thêm mới trong cùng transaction thì chỉ cần bỏ khỏi addedDebitNoteIds
