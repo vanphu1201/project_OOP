@@ -1,8 +1,5 @@
 #include "infrastructure/persistence/codecs/BookingCustomerCodecUtils.h"
 
-#include <cctype>
-#include <cerrno>
-#include <cstdlib>
 #include <fstream>
 #include <limits>
 #include <stdexcept>

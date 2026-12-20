@@ -16,11 +16,14 @@ if(NOT TARGET logistics_codecs_booking_customer)
 
     target_compile_features(logistics_codecs_booking_customer PUBLIC cxx_std_17)
 
-    if(TARGET logistics_domain_customer)
-        target_link_libraries(logistics_codecs_booking_customer PUBLIC logistics_domain_customer)
-    elseif(TARGET logistics_domain_booking)
-        target_link_libraries(logistics_codecs_booking_customer PUBLIC logistics_domain_booking)
-    endif()
+    # Khai báo phụ thuộc tường minh lên cả hai thư viện miền Booking & Customer.
+    # Yêu cầu dự án CMake gốc hoặc harness đã gọi (hoặc sẽ gọi) add_subdirectory cho cả
+    # src/domain/booking và src/domain/customer (CMake phân giải tên target ở pha generate,
+    # không còn lệ thuộc vào thứ tự include file .cmake này).
+    target_link_libraries(logistics_codecs_booking_customer PUBLIC
+        logistics_domain_booking
+        logistics_domain_customer
+    )
 
     if(MSVC)
         target_compile_options(logistics_codecs_booking_customer PRIVATE /W4 /utf-8)
