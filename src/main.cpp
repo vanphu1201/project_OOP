@@ -126,7 +126,7 @@ int main() {
             &customerOperationService,
             &undoService);
 
-        ContainerService containerService(repository);
+       ContainerService containerService(repository, &auditLog);
         ShipmentScheduleMonitor scheduleMonitor;
 
         FreightFeeCalculator freightCalculator;
