@@ -122,9 +122,10 @@ UndoResult RecordSurchargeCommand::undo() {
         );
     }
 
+    // Chụp snapshot TRƯỚC khi gọi saveShipment vì Repository dùng unique_ptr có thể thay thế và giải phóng đối tượng cũ.
     shipment->removeSurcharge(surchargeType_);
-    repository_.saveShipment(*shipment);
     const std::string afterSnap = snapshotShipmentSurcharges(*shipment);
+    repository_.saveShipment(*shipment);
 
     return UndoResult::success(
         kOpName,

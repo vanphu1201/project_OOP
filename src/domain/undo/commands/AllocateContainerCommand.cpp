@@ -131,13 +131,13 @@ UndoResult AllocateContainerCommand::undo() {
     }
 
     // Hoàn tác nguyên tử hai chiều theo C-17, C-19 và YCTC5 (nằm trong TransactionScope của UndoService).
+    // Chụp snapshot TRƯỚC khi gọi save* vì Repository dùng unique_ptr có thể thay thế và giải phóng đối tượng cũ.
     shipment->detachContainer();
     container->release();
-    repository_.saveShipment(*shipment);
-    repository_.saveContainer(*container);
-
     const std::string shAfter = snapshotShipmentLink(*shipment);
     const std::string ctAfter = snapshotContainer(*container);
+    repository_.saveShipment(*shipment);
+    repository_.saveContainer(*container);
 
     return UndoResult::success(
         kOpName,
