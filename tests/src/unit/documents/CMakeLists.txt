@@ -67,6 +67,10 @@ if(MSVC)
     target_compile_options(dem_det_alert_service_test PRIVATE /W4 /utf-8)
 else()
     target_compile_options(dem_det_alert_service_test PRIVATE -Wall -Wextra)
+    if(ENABLE_SANITIZERS)
+        target_compile_options(dem_det_alert_service_test PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(dem_det_alert_service_test PRIVATE -fsanitize=address,undefined)
+    endif()
 endif()
 add_test(NAME dem_det_alert_service_test COMMAND dem_det_alert_service_test)
 
@@ -102,5 +106,50 @@ if(MSVC)
     target_compile_options(debit_note_service_test PRIVATE /W4 /utf-8)
 else()
     target_compile_options(debit_note_service_test PRIVATE -Wall -Wextra)
+    if(ENABLE_SANITIZERS)
+        target_compile_options(debit_note_service_test PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(debit_note_service_test PRIVATE -fsanitize=address,undefined)
+    endif()
 endif()
 add_test(NAME debit_note_service_test COMMAND debit_note_service_test)
+
+# Test tầng Presentation DocumentsMenu (YCTC4 & YC4)
+add_executable(documents_menu_test
+    DocumentsMenuTest.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/presentation/documents/DocumentsMenu.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/documents/AdjustmentNote.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/documents/DebitNote.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/documents/DebitNoteService.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/documents/DemDetAlertService.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/audit/AuditLog.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/audit/AuditLogEntry.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/undo/UndoResult.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/undo/UndoService.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/undo/commands/CreateDraftDebitNoteCommand.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/undo/commands/CreateAdjustmentCommand.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/booking/Booking.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/booking/CargoItem.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/booking/Shipment.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/booking/SurchargeRecord.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/transport/ShippingRoute.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/fees/Money.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/fees/DemDetTier.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/fees/Tariff.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../src/fakes/FakeClock.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../src/fakes/FakeAuditLogger.cpp
+)
+target_include_directories(documents_menu_test PRIVATE
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../include
+    ${CMAKE_CURRENT_LIST_DIR}/../../../include
+)
+target_compile_features(documents_menu_test PRIVATE cxx_std_17)
+if(MSVC)
+    target_compile_options(documents_menu_test PRIVATE /W4 /utf-8)
+else()
+    target_compile_options(documents_menu_test PRIVATE -Wall -Wextra)
+    if(ENABLE_SANITIZERS)
+        target_compile_options(documents_menu_test PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(documents_menu_test PRIVATE -fsanitize=address,undefined)
+    endif()
+endif()
+add_test(NAME documents_menu_test COMMAND documents_menu_test)
