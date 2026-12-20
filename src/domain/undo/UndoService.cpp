@@ -44,6 +44,28 @@ std::vector<AffectedObjectChange> unchangedSnapshotsAfterCommit(
     return out;
 }
 
+// Ghi nhận trường hợp hoàn tác bị từ chối/thất bại và cảnh báo rõ nếu ghi Audit Log lỗi (EC-17).
+UndoResult finalizeRejectedUndo(AuditLog& auditLog,
+                                const std::string& rawRoleCode,
+                                const std::string& correlationId,
+                                const UndoResult& rejection) {
+    const bool logged = auditLog.recordFailure(
+        rawRoleCode,
+        rejection.operationType(),
+        correlationId,
+        rejection.affectedObjects(),
+        rejection.rejectionReason()
+    );
+    if (logged) {
+        return rejection;
+    }
+    return UndoResult::failure(
+        rejection.operationType(),
+        rejection.affectedObjects(),
+        rejection.rejectionReason() + "; failed to append audit log (EC-17)"
+    );
+}
+
 } // namespace
 
 UndoService::UndoService(IDataRepository& repository, AuditLog& auditLog)
@@ -88,14 +110,7 @@ UndoResult UndoService::undoLast(const std::string& rawRoleCode, const std::stri
             {AffectedObjectChange("UndoStack", targetId, "", "")},
             "Invalid or missing role code"
         );
-        auditLog_.recordFailure(
-            rawRoleCode,
-            fail.operationType(),
-            correlationId,
-            fail.affectedObjects(),
-            fail.rejectionReason()
-        );
-        return fail;
+        return finalizeRejectedUndo(auditLog_, rawRoleCode, correlationId, fail);
     }
 
     const Role role = *parsedRole;
@@ -109,14 +124,7 @@ UndoResult UndoService::undoLast(const std::string& rawRoleCode, const std::stri
             {AffectedObjectChange("UndoStack", roleText, "", "")},
             "Undo stack is empty for role"
         );
-        auditLog_.recordFailure(
-            roleText,
-            fail.operationType(),
-            correlationId,
-            fail.affectedObjects(),
-            fail.rejectionReason()
-        );
-        return fail;
+        return finalizeRejectedUndo(auditLog_, roleText, correlationId, fail);
     }
 
     const UndoableOperationType opType = stack.back()->operationType();
@@ -130,14 +138,7 @@ UndoResult UndoService::undoLast(const std::string& rawRoleCode, const std::stri
 
         if (!cmdResult.succeeded()) {
             // scope tự rollback khi ra khỏi khối try; giữ nguyên Command trên đỉnh ngăn xếp.
-            auditLog_.recordFailure(
-                roleText,
-                cmdResult.operationType(),
-                correlationId,
-                cmdResult.affectedObjects(),
-                cmdResult.rejectionReason()
-            );
-            return cmdResult;
+            return finalizeRejectedUndo(auditLog_, roleText, correlationId, cmdResult);
         }
 
         // Lưu thông tin trước khi chốt; chỉ gán committed = true khi scope.commit() không ném lỗi.
@@ -173,14 +174,7 @@ UndoResult UndoService::undoLast(const std::string& rawRoleCode, const std::stri
                 {AffectedObjectChange("UndoStack", roleText, "", "")},
                 std::string("Undo transaction failed and rolled back: ") + ex.what()
             );
-            auditLog_.recordFailure(
-                roleText,
-                fail.operationType(),
-                correlationId,
-                fail.affectedObjects(),
-                fail.rejectionReason()
-            );
-            return fail;
+            return finalizeRejectedUndo(auditLog_, roleText, correlationId, fail);
         }
         // Trường hợp hiếm: commit thành công nhưng bước ghi nhật ký ném ngoại lệ.
         return UndoResult::failure(
