@@ -2,7 +2,10 @@
 
 #include "domain/booking/Shipment.h"
 
+#include <cstdint>
+#include <limits>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
 
 namespace logistics {
@@ -12,26 +15,39 @@ ShipmentScheduleMonitor::ShipmentScheduleMonitor(int minorThresholdHours,
     : minorThresholdHours_(minorThresholdHours),
       moderateThresholdHours_(moderateThresholdHours) {
     if (minorThresholdHours_ <= 0 || moderateThresholdHours_ < minorThresholdHours_) {
-        throw std::invalid_argument("Invalid delay threshold configuration");
+        throw std::invalid_argument("Cau hinh nguong canh bao cham lich khong hop le");
     }
 }
 
 ScheduleDelayWarning ShipmentScheduleMonitor::evaluate(
     const ShipmentScheduleSnapshot& snapshot) const {
+    if (snapshot.plannedDurationHours <= 0) {
+        throw std::invalid_argument("Thoi gian du kien (plannedDurationHours) phai lon hon 0");
+    }
+    if (snapshot.actualOrElapsedHours < 0) {
+        throw std::invalid_argument(
+            "Thoi gian thuc te/da troi qua (actualOrElapsedHours) khong duoc am");
+    }
+
     ScheduleDelayWarning warning;
     warning.shipmentId = snapshot.shipmentId;
     warning.containerId = snapshot.containerId;
     warning.shippingRouteId = snapshot.shippingRouteId;
     warning.plannedDurationHours = snapshot.plannedDurationHours;
     warning.actualOrElapsedHours = snapshot.actualOrElapsedHours;
-    warning.delayHours = snapshot.actualOrElapsedHours - snapshot.plannedDurationHours;
+    warning.delayHours =
+        static_cast<std::int64_t>(snapshot.actualOrElapsedHours) -
+        static_cast<std::int64_t>(snapshot.plannedDurationHours);
     warning.reason = snapshot.reason;
+
+    const auto minorThreshold = static_cast<std::int64_t>(minorThresholdHours_);
+    const auto moderateThreshold = static_cast<std::int64_t>(moderateThresholdHours_);
 
     if (warning.delayHours <= 0) {
         warning.severity = DelaySeverity::OnTime;
-    } else if (warning.delayHours <= minorThresholdHours_) {
+    } else if (warning.delayHours <= minorThreshold) {
         warning.severity = DelaySeverity::MinorDelay;
-    } else if (warning.delayHours <= moderateThresholdHours_) {
+    } else if (warning.delayHours <= moderateThreshold) {
         warning.severity = DelaySeverity::ModerateDelay;
     } else {
         warning.severity = DelaySeverity::SevereDelay;
@@ -54,10 +70,22 @@ DelaySummaryReport ShipmentScheduleMonitor::buildSummary(
             ++report.onTimeCount;
         } else {
             ++report.delayedCount;
-            delayedHoursSum += w.delayHours;
-            if (w.delayHours > report.maxDelayHours) {
-                report.maxDelayHours = w.delayHours;
+            if (w.delayHours > std::numeric_limits<long long>::max() - delayedHoursSum) {
+                delayedHoursSum = std::numeric_limits<long long>::max();
+            } else {
+                delayedHoursSum += w.delayHours;
             }
+
+            if (w.delayHours > static_cast<std::int64_t>(report.maxDelayHours)) {
+                using MaxDelayT = std::decay_t<decltype(report.maxDelayHours)>;
+                const auto maxLimit =
+                    static_cast<std::int64_t>(std::numeric_limits<MaxDelayT>::max());
+                report.maxDelayHours =
+                    (w.delayHours > maxLimit)
+                        ? std::numeric_limits<MaxDelayT>::max()
+                        : static_cast<MaxDelayT>(w.delayHours);
+            }
+
             switch (w.severity) {
                 case DelaySeverity::MinorDelay:
                     ++report.minorDelayCount;
@@ -96,11 +124,18 @@ DelaySummaryReport ShipmentScheduleMonitor::monitorFromRepository(
         if (s == nullptr) {
             continue;
         }
+        const ShipmentStatus status = s->getStatus();
+        if (status == ShipmentStatus::Cancelled || status == ShipmentStatus::BookingIssued) {
+            continue;
+        }
 
         int plannedHours = defaultPlannedHours;
         const auto it = plannedHoursByRoute.find(s->getRouteId());
         if (it != plannedHoursByRoute.end()) {
             plannedHours = it->second;
+        }
+        if (plannedHours <= 0) {
+            continue;
         }
 
         ShipmentScheduleSnapshot snap;
@@ -108,7 +143,8 @@ DelaySummaryReport ShipmentScheduleMonitor::monitorFromRepository(
         snap.shippingRouteId = s->getRouteId();
         snap.containerId = s->getContainerId().value_or("");
         snap.plannedDurationHours = plannedHours;
-        snap.actualOrElapsedHours = elapsedHoursFn ? elapsedHoursFn(*s, plannedHours) : plannedHours;
+        snap.actualOrElapsedHours =
+            elapsedHoursFn ? elapsedHoursFn(*s, plannedHours) : plannedHours;
 
         snapshots.push_back(std::move(snap));
     }
