@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Logistics-FCL (Demo)</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    font-size: 13px;
+    color: #000;
+    background: #fff;
+    margin: 12px 16px;
+    line-height: 1.4;
+  }
+  h1 { font-size: 18px; margin: 0 0 4px 0; }
+  h2 { font-size: 14px; margin: 14px 0 6px 0; border-bottom: 1px solid #000; padding-bottom: 2px; }
+  h3 { font-size: 13px; margin: 10px 0 4px 0; }
+  p { margin: 4px 0; }
+  hr { border: 0; border-top: 1px solid #999; margin: 10px 0; }
+
+  .bar {
+    margin: 8px 0;
+    padding: 6px 8px;
+    border: 1px solid #999;
+    background: #f5f5f5;
+  }
+  .bar > * { margin-right: 10px; vertical-align: middle; }
+
+  .tabs { margin: 8px 0; }
+  .tabs button {
+    margin-right: 4px;
+    margin-bottom: 4px;
+    padding: 4px 10px;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .tabs button.active {
+    font-weight: bold;
+    border: 2px solid #000;
+    background: #e5e5e5;
+  }
+
+  .pane { display: none; }
+  .pane.active { display: block; }
+
+  fieldset {
+    border: 1px solid #999;
+    padding: 8px 10px;
+    margin: 8px 0;
+  }
+  legend { font-weight: bold; padding: 0 4px; }
+
+  label { display: inline-block; margin: 3px 8px 3px 0; }
+  input, select, button { font-family: inherit; font-size: 13px; padding: 2px 5px; }
+  button { cursor: pointer; }
+
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 6px 0 12px 0;
+    font-size: 12.5px;
+  }
+  th, td {
+    border: 1px solid #999;
+    padding: 4px 6px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th { background: #eee; font-weight: bold; white-space: nowrap; }
+  .mono { font-family: Consolas, "Courier New", monospace; font-size: 12px; }
+
+  pre#consoleOut {
+    border: 1px solid #000;
+    background: #fafafa;
+    color: #000;
+    padding: 8px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    white-space: pre-wrap;
+    max-height: 260px;
+    overflow-y: auto;
+    margin: 6px 0;
+  }
+
+  .kpi-table td { text-align: center; }
+  .kpi-table b { font-size: 16px; display: block; }
+  #msg { font-weight: bold; margin-left: 8px; }
+</style>
+</head>
+<body>
+
+<h1>LOGISTICS-FCL — GIAO DIỆN DÙNG THỬ HỆ THỐNG (C++17)</h1>
+<p>Trạng thái: <b id="sessText">Đang kết nối...</b> <span id="msg"></span></p>
+
+<div class="bar">
+  Vai trò:
+  <select id="roleSelect" onchange="quickRole()">
+    <option value="NVDH">NVDH (Điều hành)</option>
+    <option value="NVCT">NVCT (Chứng từ)</option>
+    <option value="ABC">ABC (Test sai quyền)</option>
+    <option value="   ">"   " (Test khoảng trắng)</option>
+  </select>
+
+  Đồng hồ: <b id="clockTime" class="mono">-</b>
+  <button onclick="advanceClockDays(1)">+1 ngày</button>
+  <button onclick="advanceClockDays(3)">+3 ngày</button>
+
+  <button onclick="startSession('demo', true)">Nạp lại Data Seed</button>
+  <button onclick="runAction(['9'])">Lưu dữ liệu</button>
+</div>
+
+<div class="tabs">
+  <button class="active" data-tab="overview">1. Tổng quan</button>
+  <button data-tab="customer">2. Khách hàng (YC1)</button>
+  <button data-tab="booking">3. Booking &amp; Shipment</button>
+  <button data-tab="transport">4. Vận tải &amp; Container (YC3)</button>
+  <button data-tab="documents">5. Chứng từ &amp; DEM/DET (YC4)</button>
+  <button data-tab="fees">6. Biểu phí &amp; CSV (MC3/YC2)</button>
+  <button data-tab="audit">7. Hoàn tác &amp; Nhật ký (YC5)</button>
+</div>
+
+<!-- TAB 1: OVERVIEW -->
+<div class="pane active" id="pane-overview">
+  <h2>Số lượng dữ liệu hiện tại</h2>
+  <table class="kpi-table" id="kpiGrid"></table>
+
+  <fieldset>
+    <legend>Chạy nhanh các chức năng chính (trên logistics_fcl.exe)</legend>
+    <button onclick="runAction(['5'])">Xem biểu phí (MC3)</button>
+    <button onclick="runAction(['4','1','3','0'])">Quét cảnh báo DEM/DET (YC4)</button>
+    <button onclick="demoAssignUndo()">Gán Container rồi Hoàn tác (YC5)</button>
+    <button onclick="runAction(['6','1','data/demo/import_containers_mixed.csv','n'])">Xem trước CSV lỗi (YC2)</button>
+    <button onclick="runAction(['8','ABC','5'])">Test sai vai trò + ghi Audit Log</button>
+  </fieldset>
+
+  <fieldset>
+    <legend>Gửi lệnh menu thủ công (cách nhau bằng dấu phẩy)</legend>
+    <input id="rawCmd" size="40" placeholder="VD: 7, 1, 0">
+    <button onclick="sendRaw()">Gửi</button>
+  </fieldset>
+</div>
+
+<!-- TAB 2: CUSTOMER -->
+<div class="pane" id="pane-customer">
+  <fieldset>
+    <legend>Tạo hồ sơ khách hàng (NVDH)</legend>
+    <label>Mã KH: <input id="c_id" size="10" placeholder="KH09"></label>
+    <label>Họ tên: <input id="c_name" size="22" placeholder="Nguyen Van A"></label>
+    <label>SĐT (10 số): <input id="c_phone" size="12" placeholder="0901234567"></label>
+    <button onclick="createCustomer()">Tạo khách hàng</button>
+  </fieldset>
+
+  <fieldset>
+    <legend>Tra cứu hoạt động khách hàng</legend>
+    <label>Mã KH: <input id="q_cust_id" size="10" value="KH01"></label>
+    <label>Trạng thái:
+      <select id="q_cust_status">
+        <option value="">Tất cả</option>
+        <option value="InProgress">InProgress</option>
+        <option value="Completed">Completed</option>
+        <option value="CancelledPendingDebitNote">CancelledPendingDebitNote</option>
+        <option value="Cancelled">Cancelled</option>
+      </select>
+    </label>
+    <button onclick="queryCustOps()">Tra cứu</button>
+  </fieldset>
+
+  <h2>Danh sách khách hàng (<span id="cntCust">0</span>)</h2>
+  <table id="tblCustomers"></table>
+
+  <h2>Danh sách nghiệp vụ khách hàng</h2>
+  <table id="tblCustOps"></table>
+</div>
+
+<!-- TAB 3: BOOKING & SHIPMENT -->
+<div class="pane" id="pane-booking">
+  <fieldset>
+    <legend>Tạo mới Booking &amp; Shipment (NVDH)</legend>
+    <label>Mã KH: <input id="b_cust" size="8" value="KH01"></label>
+    <label>Hãng: <input id="b_line" size="8" value="LINE01"></label>
+    <label>Tuyến: <input id="b_route" size="9" value="ROUTE01"></label>
+    <label>Cut-off: <input id="b_cutoff" size="19" value="2026-12-25 18:00:00"></label><br>
+    <label>Hàng hóa: <input id="b_item" size="18" value="Hang may mac"></label>
+    <label>Giá trị (VND): <input id="b_amt" size="12" value="50000000"></label>
+    <button onclick="createBooking()">Tạo Booking &amp; Shipment</button>
+  </fieldset>
+
+  <fieldset>
+    <legend>Điều phối Shipment (NVDH)</legend>
+    <label>Mã Shipment: <input id="s_id" size="12" value="BKG-0001"></label>
+    <label>Mã Container: <input id="s_cnt" size="10" value="CNT007"></label>
+    <button onclick="assignContainer()">Gán Container (Undo)</button>
+    <button onclick="advanceShipment('1')">-&gt; InTransit</button>
+    <button onclick="advanceShipment('2')">-&gt; ArrivedAtPort</button>
+    <button onclick="advanceShipment('3')">-&gt; Completed</button>
+    <button onclick="cancelBooking()">Hủy cặp</button>
+    <br>
+    <label>Phụ phí:
+      <select id="s_fee">
+        <option value="THC">THC</option>
+        <option value="SealFee">SealFee</option>
+        <option value="BillOfLadingFee">BillOfLadingFee</option>
+      </select>
+    </label>
+    <label>Mô tả: <input id="s_fee_desc" size="20" placeholder="(tùy chọn)"></label>
+    <button onclick="recordSurcharge()">Ghi phụ phí (Undo)</button>
+  </fieldset>
+
+  <h2>Danh sách Booking (<span id="cntBooking">0</span>)</h2>
+  <table id="tblBookings"></table>
+
+  <h2>Danh sách Shipment (<span id="cntShipment">0</span>)</h2>
+  <table id="tblShipments"></table>
+</div>
+
+<!-- TAB 4: TRANSPORT -->
+<div class="pane" id="pane-transport">
+  <fieldset>
+    <legend>Đăng ký vỏ Container (NVDH)</legend>
+    <label>Mã Container: <input id="t_cnt" size="10" placeholder="CNT020"></label>
+    <label>Trạng thái:
+      <select id="t_oos">
+        <option value="0">0 - Sẵn sàng</option>
+        <option value="1">1 - Ngừng khai thác</option>
+      </select>
+    </label>
+    <button onclick="registerContainer()">Đăng ký</button>
+  </fieldset>
+
+  <fieldset>
+    <legend>Đánh giá chậm lịch (YC3)</legend>
+    <label>Shipment: <input id="m_ship" size="10" value="BKG-0003"></label>
+    <label>Container: <input id="m_cnt" size="9" value="CNT002"></label>
+    <label>Tuyến: <input id="m_route" size="9" value="ROUTE03"></label>
+    <label>Dự kiến (giờ): <input id="m_plan" size="5" value="48"></label>
+    <label>Thực tế (giờ): <input id="m_act" size="5" value="58"></label>
+    <button onclick="runDelayMonitor()">Kiểm tra chậm lịch</button>
+  </fieldset>
+
+  <h2>Danh sách Container (<span id="cntCont">0</span>)</h2>
+  <table id="tblContainers"></table>
+
+  <h2>Hãng vận chuyển</h2>
+  <table id="tblLines"></table>
+
+  <h2>Tuyến vận chuyển</h2>
+  <table id="tblRoutes"></table>
+</div>
+
+<!-- TAB 5: DOCUMENTS -->
+<div class="pane" id="pane-documents">
+  <fieldset>
+    <legend>Quét cảnh báo DEM/DET (YC4 - NVDH)</legend>
+    <label>Ngưỡng (ngày): <input id="dd_days" size="4" value="3"></label>
+    <button onclick="scanDemDet()">Quét cảnh báo</button>
+  </fieldset>
+
+  <fieldset>
+    <legend>Nghiệp vụ Debit Note (NVCT)</legend>
+    <label>Mã nháp: <input id="dn_draft" size="10" value="DRAFT007"></label>
+    <label>Mã Shipment: <input id="dn_ship" size="10" value="BKG-0007"></label>
+    <button onclick="createDraftDN()">Lập nháp (Undo)</button>
+    <label>Mã phát hành mới: <input id="dn_issued" size="10" value="DN007"></label>
+    <button onclick="issueDN()">Phát hành bất biến</button>
+    <br>
+    <label>Mã Adj: <input id="adj_id" size="9" value="ADJ007"></label>
+    <label>Khoản phí: <input id="adj_fee" size="11" value="FREIGHT"></label>
+    <label>Số tiền (+/-): <input id="adj_amt" size="10" value="-100000"></label>
+    <label>Lý do: <input id="adj_reason" size="18" value="Giam cuoc demo"></label>
+    <button onclick="addAdjustment()">Thêm điều chỉnh (Undo)</button>
+  </fieldset>
+
+  <h2>Danh sách Debit Note (<span id="cntDN">0</span>)</h2>
+  <table id="tblDebitNotes"></table>
+</div>
+
+<!-- TAB 6: FEES & CSV -->
+<div class="pane" id="pane-fees">
+  <h2>Biểu phí vận chuyển &amp; DEM/DET (<span id="cntTariff">0</span>)</h2>
+  <button onclick="runAction(['5'])">Xem bằng TariffMenu (C++17)</button>
+  <table id="tblTariffs"></table>
+
+  <fieldset>
+    <legend>Nhập dữ liệu từ CSV (YC2)</legend>
+    <label>Loại:
+      <select id="csv_kind">
+        <option value="1">Container CSV</option>
+        <option value="2">Booking CSV</option>
+      </select>
+    </label>
+    <label>Tệp: <select id="csv_file"></select></label>
+    <button onclick="importCsv(false)">Xem trước (Preview)</button>
+    <button onclick="importCsv(true)">Nhập thật</button>
+  </fieldset>
+</div>
+
+<!-- TAB 7: UNDO & AUDIT -->
+<div class="pane" id="pane-audit">
+  <fieldset>
+    <legend>Hoàn tác LIFO &amp; Đồng hồ mô phỏng (YC5)</legend>
+    <button onclick="runAction(['7','1','0'])">Xem trạng thái Stack Undo</button>
+    <button onclick="undoLast()">Hoàn tác thao tác gần nhất (Undo)</button>
+    <button onclick="advanceClockDays(1)">Tiến +1 ngày</button>
+    <button onclick="advanceClockDays(5)">Tiến +5 ngày</button>
+    <button onclick="runAction(['7','3','0'])">Đọc Audit Log từ C++17</button>
+  </fieldset>
+
+  <h2>Nhật ký nghiệp vụ — audit.log (<span id="cntAudit">0</span> bản ghi)</h2>
+  <table id="tblAudit"></table>
+</div>
+
+<hr>
+<h3>Kết quả đầu ra trực tiếp từ C++17 (logistics_fcl.exe) <button onclick="clearConsole()">Xóa</button></h3>
+<pre id="consoleOut">Chưa có thao tác nào.</pre>
+
+<script>
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function setMsg(text) {
+  document.getElementById('msg').textContent = text ? '[' + text + ']' : '';
+}
+
+function render(state) {
+  document.getElementById('sessText').textContent = state.sessionRunning
+    ? 'Đang chạy C++17 (' + state.mode + ', ' + state.dataDir + ')'
+    : 'Chưa chạy';
+  document.getElementById('clockTime').textContent = state.clockTime || '-';
+
+  const roleSel = document.getElementById('roleSelect');
+  if ([...roleSel.options].some(o => o.value === state.currentRole)) {
+    roleSel.value = state.currentRole;
+  }
+
+  const availCnt = (state.containers || []).filter(c => c.status === 'Available').length;
+  const activeShip = (state.shipments || []).filter(s => ['BookingIssued','InTransit','ArrivedAtPort'].includes(s.status)).length;
+  document.getElementById('kpiGrid').innerHTML =
+    '<tr><th>Khách hàng</th><th>Booking / Shipment</th><th>Container</th><th>Debit Note</th><th>Biểu phí</th><th>Audit Log</th></tr>' +
+    '<tr>' +
+      '<td><b>' + (state.customers?.length || 0) + '</b></td>' +
+      '<td><b>' + (state.bookings?.length || 0) + '</b>' + activeShip + ' đang chạy</td>' +
+      '<td><b>' + (state.containers?.length || 0) + '</b>' + availCnt + ' sẵn sàng</td>' +
+      '<td><b>' + (state.debitNotes?.length || 0) + '</b></td>' +
+      '<td><b>' + (state.tariffs?.length || 0) + '</b></td>' +
+      '<td><b>' + (state.auditLogs?.length || 0) + '</b></td>' +
+    '</tr>';
+
+  document.getElementById('cntCust').textContent = state.customers?.length || 0;
+  document.getElementById('tblCustomers').innerHTML =
+    '<tr><th>Mã KH</th><th>Họ tên</th><th>Số điện thoại</th></tr>' +
+    (state.customers || []).map(c =>
+      '<tr><td class="mono">' + esc(c.id) + '</td><td>' + esc(c.name) + '</td><td class="mono">' + esc(c.phone) + '</td></tr>'
+    ).join('');
+
+  document.getElementById('tblCustOps').innerHTML =
+    '<tr><th>Booking</th><th>Mã KH</th><th>Trạng thái</th><th>Debit Note phát hành</th></tr>' +
+    (state.customerOperations || []).map(o =>
+      '<tr><td class="mono">' + esc(o.bookingId) + '</td><td class="mono">' + esc(o.customerId) + '</td><td>' + esc(o.status) + '</td><td class="mono">' + esc(o.issuedDebitNoteId || '-') + '</td></tr>'
+    ).join('');
+
+  document.getElementById('cntBooking').textContent = state.bookings?.length || 0;
+  document.getElementById('tblBookings').innerHTML =
+    '<tr><th>Mã</th><th>KH</th><th>Hãng / Tuyến</th><th>Trạng thái</th><th>Ngày đặt / Cut-off</th><th>Hàng hóa</th></tr>' +
+    (state.bookings || []).map(b =>
+      '<tr><td class="mono">' + esc(b.id) + '</td><td class="mono">' + esc(b.customerId) + '</td><td class="mono">' + esc(b.lineId) + ' / ' + esc(b.routeId) + '</td><td>' + esc(b.status) + '</td><td class="mono">' + esc(b.bookingDate) + '<br>' + esc(b.cutOffTime) + '</td><td>' + b.items.map(i => esc(i.name) + ' (' + i.amount + ')').join('<br>') + '</td></tr>'
+    ).join('');
+
+  document.getElementById('cntShipment').textContent = state.shipments?.length || 0;
+  document.getElementById('tblShipments').innerHTML =
+    '<tr><th>Mã</th><th>Hãng / Tuyến</th><th>Container</th><th>Trạng thái</th><th>Mốc thời gian</th><th>Phụ phí</th></tr>' +
+    (state.shipments || []).map(s =>
+      '<tr><td class="mono">' + esc(s.id) + '</td><td class="mono">' + esc(s.lineId) + ' / ' + esc(s.routeId) + '</td><td class="mono">' + esc(s.containerId || '-') + '</td><td>' + esc(s.status) + '</td><td class="mono">Tạo: ' + esc(s.createdAt) + (s.arrivedAt ? '<br>Cập cảng: ' + esc(s.arrivedAt) : '') + (s.completedAt ? '<br>Hoàn tất: ' + esc(s.completedAt) : '') + (s.cancelledAt ? '<br>Hủy: ' + esc(s.cancelledAt) : '') + '</td><td>' + (s.surcharges.length ? s.surcharges.map(x => esc(x.type) + ': ' + x.amount).join('<br>') : '-') + '</td></tr>'
+    ).join('');
+
+  document.getElementById('cntCont').textContent = state.containers?.length || 0;
+  document.getElementById('tblContainers').innerHTML =
+    '<tr><th>Mã vỏ</th><th>Trạng thái</th><th>Tuyến</th><th>Shipment</th></tr>' +
+    (state.containers || []).map(c =>
+      '<tr><td class="mono">' + esc(c.id) + '</td><td>' + esc(c.status) + '</td><td class="mono">' + esc(c.routeId || '-') + '</td><td class="mono">' + esc(c.shipmentId || '-') + '</td></tr>'
+    ).join('');
+
+  document.getElementById('tblLines').innerHTML =
+    '<tr><th>Mã hãng</th><th>Tên</th><th>Tuyến</th></tr>' +
+    (state.shippingLines || []).map(l =>
+      '<tr><td class="mono">' + esc(l.id) + '</td><td>' + esc(l.name) + '</td><td class="mono">' + esc(l.routes.join(', ')) + '</td></tr>'
+    ).join('');
+
+  document.getElementById('tblRoutes').innerHTML =
+    '<tr><th>Mã tuyến</th><th>Tên</th><th>km</th></tr>' +
+    (state.shippingRoutes || []).map(r =>
+      '<tr><td class="mono">' + esc(r.id) + '</td><td>' + esc(r.name) + '</td><td class="mono">' + esc(r.distanceKm) + '</td></tr>'
+    ).join('');
+
+  document.getElementById('cntDN').textContent = state.debitNotes?.length || 0;
+  document.getElementById('tblDebitNotes').innerHTML =
+    '<tr><th>Mã DN</th><th>Shipment</th><th>Trạng thái</th><th>Khoản phí</th><th>Điều chỉnh</th></tr>' +
+    (state.debitNotes || []).map(d =>
+      '<tr><td class="mono">' + esc(d.id) + '</td><td class="mono">' + esc(d.shipmentId) + '</td><td>' + esc(d.status) + '</td><td>' + d.fees.map(f => esc(f.id) + ': ' + f.amount).join('<br>') + '</td><td>' + (d.adjustments.length ? d.adjustments.map(a => esc(a.id) + ' (' + esc(a.feeId) + ' ' + a.amount + ')').join('<br>') : '-') + '</td></tr>'
+    ).join('');
+
+  document.getElementById('cntTariff').textContent = state.tariffs?.length || 0;
+  document.getElementById('tblTariffs').innerHTML =
+    '<tr><th>Hãng</th><th>Tuyến</th><th>Hiệu lực</th><th>Cước/km</th><th>DEM miễn</th><th>DET miễn</th></tr>' +
+    (state.tariffs || []).map(t =>
+      '<tr><td class="mono">' + esc(t.lineId) + '</td><td class="mono">' + esc(t.routeId) + '</td><td class="mono">' + esc(t.effectiveFrom) + ' -&gt; ' + esc(t.effectiveTo) + '</td><td class="mono">' + esc(t.freightRatePerKm) + '</td><td>' + (t.demFreeDays === '' ? 'THIẾU' : esc(t.demFreeDays) + ' ngày') + '</td><td>' + (t.detFreeDays === '' ? 'THIẾU' : esc(t.detFreeDays) + ' ngày') + '</td></tr>'
+    ).join('');
+
+  const csvSel = document.getElementById('csv_file');
+  const prevCsv = csvSel.value;
+  csvSel.innerHTML = (state.csvFiles || []).map(f => '<option value="' + esc(f) + '">' + esc(f) + '</option>').join('');
+  if (prevCsv && (state.csvFiles || []).includes(prevCsv)) csvSel.value = prevCsv;
+
+  document.getElementById('cntAudit').textContent = state.auditLogs?.length || 0;
+  document.getElementById('tblAudit').innerHTML =
+    '<tr><th>Thời điểm</th><th>Vai trò</th><th>Nghiệp vụ</th><th>Kết quả</th><th>Lý do / Đối tượng</th></tr>' +
+    (state.auditLogs || []).map(a =>
+      '<tr><td class="mono">' + esc(a.timestamp) + '</td><td class="mono">' + esc(a.role || '(trống)') + '</td><td class="mono">' + esc(a.operation) + ' (' + esc(a.correlationId) + ')</td><td><b>' + (a.succeeded ? 'THÀNH CÔNG' : 'TỪ CHỐI') + '</b></td><td>' + (a.reason ? esc(a.reason) + '<br>' : '') + '<span class="mono">' + esc(a.objects) + '</span></td></tr>'
+    ).join('');
+
+  if (state.lastOutput) {
+    const out = document.getElementById('consoleOut');
+    out.textContent = state.lastOutput;
+    out.scrollTop = out.scrollHeight;
+  }
+}
+
+async function fetchState() {
+  const res = await fetch('/api/state');
+  render(await res.json());
+}
+
+async function startSession(mode, reset) {
+  setMsg('Đang khởi động...');
+  const res = await fetch('/api/session/start', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({mode, reset})
+  });
+  const data = await res.json();
+  if (data.state) render(data.state);
+  setMsg(data.ok ? 'Sẵn sàng' : 'Lỗi: ' + data.error);
+}
+
+async function runAction(lines, persist=true) {
+  setMsg('Đang chạy...');
+  const res = await fetch('/api/action', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({lines, persist})
+  });
+  const data = await res.json();
+  if (data.state) render(data.state);
+  setMsg(data.ok ? 'Xong' : 'Lỗi: ' + (data.error || data.output));
+  return data;
+}
+
+function sendRaw() {
+  const val = document.getElementById('rawCmd').value;
+  if (!val.trim()) return;
+  runAction(val.split(',').map(x => x.trim()));
+}
+function quickRole() { runAction(['8', document.getElementById('roleSelect').value], false); }
+function advanceClockDays(days) { runAction(['7','7','1', String(days), '0'], false); }
+function clearConsole() { document.getElementById('consoleOut').textContent = ''; }
+
+function createCustomer() {
+  runAction(['1','1',
+    document.getElementById('c_id').value,
+    document.getElementById('c_name').value,
+    document.getElementById('c_phone').value,
+    '', '0'
+  ]);
+}
+function queryCustOps() {
+  runAction(['1','5',
+    document.getElementById('q_cust_id').value,
+    document.getElementById('q_cust_status').value,
+    '', '0'
+  ], false);
+}
+function createBooking() {
+  runAction(['2','1',
+    document.getElementById('b_cust').value,
+    document.getElementById('b_line').value,
+    document.getElementById('b_route').value,
+    document.getElementById('b_cutoff').value,
+    '1',
+    document.getElementById('b_item').value,
+    document.getElementById('b_amt').value,
+    '', '0'
+  ]);
+}
+function assignContainer() {
+  runAction(['2','2', document.getElementById('s_id').value, document.getElementById('s_cnt').value, '', '0']);
+}
+function advanceShipment(target) {
+  runAction(['2','3', document.getElementById('s_id').value, target, '', '0']);
+}
+function cancelBooking() {
+  runAction(['2','4', document.getElementById('s_id').value, '', '0']);
+}
+function recordSurcharge() {
+  runAction(['2','5',
+    document.getElementById('s_id').value,
+    document.getElementById('s_fee').value,
+    document.getElementById('s_fee_desc').value,
+    '', '0'
+  ]);
+}
+function registerContainer() {
+  runAction(['3','3', document.getElementById('t_cnt').value, document.getElementById('t_oos').value, '0']);
+}
+function runDelayMonitor() {
+  runAction(['3','6',
+    document.getElementById('m_ship').value,
+    document.getElementById('m_cnt').value,
+    document.getElementById('m_route').value,
+    document.getElementById('m_plan').value,
+    document.getElementById('m_act').value,
+    '0'
+  ], false);
+}
+function scanDemDet() {
+  runAction(['4','1', document.getElementById('dd_days').value, '0'], false);
+}
+function createDraftDN() {
+  runAction(['4','2', document.getElementById('dn_draft').value, document.getElementById('dn_ship').value, '', '0']);
+}
+function issueDN() {
+  runAction(['4','4', document.getElementById('dn_draft').value, document.getElementById('dn_issued').value, '', '0']);
+}
+function addAdjustment() {
+  runAction(['4','3',
+    document.getElementById('dn_draft').value,
+    document.getElementById('adj_id').value,
+    document.getElementById('adj_fee').value,
+    document.getElementById('adj_amt').value,
+    document.getElementById('adj_reason').value,
+    '', '0'
+  ]);
+}
+function importCsv(confirm) {
+  runAction(['6', document.getElementById('csv_kind').value, document.getElementById('csv_file').value, confirm ? 'y' : 'n']);
+}
+function undoLast() {
+  runAction(['7','2', 'WEB-UNDO-' + Date.now().toString().slice(-4), '0']);
+}
+function demoAssignUndo() {
+  runAction(['8', 'NVDH', '2', '2', 'BKG-0001', 'CNT007', 'DEMO-ALLOC', '0', '7', '2', 'DEMO-UNDO', '0']);
+}
+
+document.querySelectorAll('.tabs button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('pane-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+fetchState();
+</script>
+</body>
+</html>

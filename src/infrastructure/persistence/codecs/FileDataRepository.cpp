@@ -133,44 +133,50 @@ void FileDataRepository::loadAll() {
 
     customers_.clear();
     for (auto& item : loadedCustomers) {
-        customers_[item.getCustomerId()] = std::make_unique<Customer>(std::move(item));
+        const std::string id = item.getCustomerId();
+        customers_[id] = std::make_unique<Customer>(std::move(item));
     }
 
     bookings_.clear();
     for (auto& item : loadedBookings) {
-        bookings_[item.getBookingId()] = std::make_unique<Booking>(std::move(item));
+        const std::string id = item.getBookingId();
+        bookings_[id] = std::make_unique<Booking>(std::move(item));
     }
 
     shipments_.clear();
     for (auto& item : loadedShipments) {
-        shipments_[item.getShipmentId()] = std::make_unique<Shipment>(std::move(item));
+        const std::string id = item.getShipmentId();
+        shipments_[id] = std::make_unique<Shipment>(std::move(item));
     }
 
     customerOperations_.clear();
     for (auto& item : loadedCustomerOps) {
-        customerOperations_[item.getBookingId()] =
-            std::make_unique<CustomerOperation>(std::move(item));
+        const std::string id = item.getBookingId();
+        customerOperations_[id] = std::make_unique<CustomerOperation>(std::move(item));
     }
 
     containers_.clear();
     for (auto& item : loadedContainers) {
-        containers_[item.getContainerId()] = std::make_unique<Container>(std::move(item));
+        const std::string id = item.getContainerId();
+        containers_[id] = std::make_unique<Container>(std::move(item));
     }
 
     shippingLines_.clear();
     for (auto& item : loadedShippingLines) {
-        shippingLines_[item.getShippingLineId()] = std::make_unique<ShippingLine>(std::move(item));
+        const std::string id = item.getShippingLineId();
+        shippingLines_[id] = std::make_unique<ShippingLine>(std::move(item));
     }
 
     shippingRoutes_.clear();
     for (auto& item : loadedShippingRoutes) {
-        shippingRoutes_[item.getShippingRouteId()] =
-            std::make_unique<ShippingRoute>(std::move(item));
+        const std::string id = item.getShippingRouteId();
+        shippingRoutes_[id] = std::make_unique<ShippingRoute>(std::move(item));
     }
 
     tariffs_.clear();
     for (auto& item : loadedTariffs) {
-        tariffs_[makeTariffKey(item)] = std::make_unique<Tariff>(std::move(item));
+        const std::string key = makeTariffKey(item);
+        tariffs_[key] = std::make_unique<Tariff>(std::move(item));
     }
 
     debitNotes_.clear();
