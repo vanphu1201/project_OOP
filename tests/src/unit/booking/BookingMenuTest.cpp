@@ -455,24 +455,27 @@ void testBoundaryCases() {
           "boundary: int64-overflow surcharge amount rejected");
     check(contains(text, "Lua chon khong hop le."), "boundary: invalid menu choice handled");
 
-    // Tiếng Việt UTF-8 kèm CRLF ở tên hàng hóa và mô tả phụ phí.
+    // Tiếng Việt UTF-8 kèm CRLF ở tên hàng hóa và mô tả phụ phí; đồng thời kiểm chứng P3-03 trim choice & correlationId.
     {
         std::istringstream utf8CrlfIn(
-            "1\r\nKH-01\r\nLINE-1\r\nROUTE-1\r\n2026-12-25 10:00:00\r\n1\r\n"
-            "Gạo ST25 xuất khẩu\r\n250000\r\nCORR-UTF8-1\r\n"
-            "5\r\nBKG-0001\r\nTHC\r\n120000\r\nPhí xếp dỡ cảng Cát Lái\r\nCORR-UTF8-2\r\n"
-            "0\r\n");
+            "  1 \r\nKH-01\r\nLINE-1\r\nROUTE-1\r\n2026-12-25 10:00:00\r\n1\r\n"
+            "Gạo ST25 xuất khẩu\r\n250000\r\n  CORR-UTF8-1  \r\n"
+            "\t5\t\r\nBKG-0001\r\nTHC\r\n120000\r\nPhí xếp dỡ cảng Cát Lái\r\n CORR-UTF8-2 \r\n"
+            "  0  \r\n");
         std::ostringstream utf8CrlfOut;
         menu.run("NVDH", utf8CrlfIn, utf8CrlfOut);
         const Booking* bUtf8 = repo.findBookingById("BKG-0001");
         const Shipment* sUtf8 = repo.findShipmentById("BKG-0001");
         check(bUtf8 != nullptr && bUtf8->getCargoItems().size() == 1 &&
                   bUtf8->getCargoItems()[0].getProductName() == "Gạo ST25 xuất khẩu",
-              "boundary: UTF-8 Vietnamese cargo name preserved with CRLF");
+              "boundary: UTF-8 Vietnamese cargo name preserved with CRLF and trimmed choice");
         check(sUtf8 != nullptr && sUtf8->getSurcharges().size() == 1 &&
                   sUtf8->getSurcharges()[0].getDescription() ==
                       std::optional<std::string>("Phí xếp dỡ cảng Cát Lái"),
               "boundary: UTF-8 Vietnamese surcharge description preserved with CRLF");
+        check(auditLog.findByCorrelationId("CORR-UTF8-1").size() == 1 &&
+                  auditLog.findByCorrelationId("CORR-UTF8-2").size() == 1,
+              "P3-03: trimmed choice and correlationId recorded cleanly in AuditLog");
     }
 
     // EOF ngay đầu và giữa các luồng phụ (assign, advance, cancel, surcharge, create).

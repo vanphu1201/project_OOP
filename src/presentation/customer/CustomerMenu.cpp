@@ -1,6 +1,7 @@
 #include "presentation/customer/CustomerMenu.h"
 
 #include "domain/booking/ShipmentStatus.h"
+#include "domain/common/StringUtils.h"
 #include "domain/customer/CustomerOperationQueryStatus.h"
 #include "domain/customer/CustomerOperationStatus.h"
 
@@ -44,16 +45,13 @@ const char* profileStatusToString(CustomerProfileStatus status) noexcept {
     return "Unknown";
 }
 
-// Đọc lựa chọn y/n; trả std::nullopt nếu gặp EOF hoặc chuỗi không hợp lệ (đặt abortedOnEof = true khi EOF).
+// Đọc lựa chọn y/n; trả std::nullopt nếu gặp EOF hoặc chuỗi không hợp lệ.
 std::optional<bool> readYesNo(std::istream& input,
                               std::ostream& output,
-                              const char* prompt,
-                              bool& abortedOnEof) {
-    abortedOnEof = false;
+                              const char* prompt) {
     output << prompt;
     std::string raw;
     if (!readLine(input, raw)) {
-        abortedOnEof = true;
         output << "\nDa huy thao tac do ket thuc luong nhap.\n";
         return std::nullopt;
     }
@@ -77,7 +75,12 @@ bool readCorrelationIdOrDefault(std::istream& input,
         output << "\nDa huy thao tac do ket thuc luong nhap.\n";
         return false;
     }
-    outCorrelationId = raw.empty() ? std::string(defaultValue) : raw;
+    if (raw.empty()) {
+        outCorrelationId = defaultValue;
+    } else {
+        const std::string trimmed = text::trimAscii(raw);
+        outCorrelationId = trimmed.empty() ? raw : trimmed;
+    }
     return true;
 }
 
@@ -107,6 +110,7 @@ void CustomerMenu::run(const std::string& rawRoleCode,
             output << '\n';
             break;
         }
+        choice = text::trimAscii(choice);
 
         if (choice == "0") {
             break;
@@ -242,9 +246,8 @@ void CustomerMenu::handleUpdateCustomer(const std::string& rawRoleCode,
         return;
     }
 
-    bool eof = false;
     const std::optional<bool> updateName =
-        readYesNo(input, output, "Cap nhat ho ten? (y/n): ", eof);
+        readYesNo(input, output, "Cap nhat ho ten? (y/n): ");
     if (!updateName.has_value()) {
         return;
     }
@@ -261,7 +264,7 @@ void CustomerMenu::handleUpdateCustomer(const std::string& rawRoleCode,
     }
 
     const std::optional<bool> updatePhone =
-        readYesNo(input, output, "Cap nhat so dien thoai? (y/n): ", eof);
+        readYesNo(input, output, "Cap nhat so dien thoai? (y/n): ");
     if (!updatePhone.has_value()) {
         return;
     }

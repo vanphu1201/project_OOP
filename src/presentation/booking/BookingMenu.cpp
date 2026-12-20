@@ -5,12 +5,14 @@
 #include "domain/booking/ShipmentStatus.h"
 #include "domain/booking/SurchargeType.h"
 #include "domain/common/DateTime.h"
+#include "domain/common/StringUtils.h"
 #include "domain/fees/Money.h"
 
 #include <cstdint>
 #include <exception>
 #include <limits>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -118,7 +120,12 @@ bool readCorrelationIdOrDefault(std::istream& input,
         output << "\nDa huy thao tac do ket thuc luong nhap.\n";
         return false;
     }
-    outCorrelationId = raw.empty() ? std::string(defaultValue) : raw;
+    if (raw.empty()) {
+        outCorrelationId = defaultValue;
+    } else {
+        const std::string trimmed = text::trimAscii(raw);
+        outCorrelationId = trimmed.empty() ? raw : trimmed;
+    }
     return true;
 }
 
@@ -162,6 +169,7 @@ void BookingMenu::run(const std::string& rawRoleCode,
             output << '\n';
             break;
         }
+        choice = text::trimAscii(choice);
 
         if (choice == "0") {
             break;
@@ -188,6 +196,12 @@ void BookingMenu::run(const std::string& rawRoleCode,
 }
 
 void BookingMenu::showBooking(const Booking& booking, std::ostream& output) const {
+    std::string totalCargoText;
+    try {
+        totalCargoText = std::to_string(booking.calculateTotalCargoValue().getValue());
+    } catch (const std::overflow_error&) {
+        totalCargoText = "OVERFLOW";
+    }
     output << "  [Booking] ID=" << booking.getBookingId()
            << " | Customer=" << booking.getCustomerId()
            << " | Line=" << booking.getShippingLineId()
@@ -195,7 +209,7 @@ void BookingMenu::showBooking(const Booking& booking, std::ostream& output) cons
            << " | Status=" << toString(booking.getStatus())
            << " | BookingDate=" << booking.getBookingDate().toString()
            << " | CutOff=" << booking.getCutOffTime().toString()
-           << " | TotalCargo=" << booking.calculateTotalCargoValue().getValue() << '\n';
+           << " | TotalCargo=" << totalCargoText << '\n';
     for (const CargoItem& item : booking.getCargoItems()) {
         output << "      * Hang hoa: " << item.getProductName()
                << " | Gia tri: " << item.getAmount().getValue() << '\n';

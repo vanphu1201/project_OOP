@@ -367,18 +367,21 @@ void testBoundaryCases() {
         check(contains(out.str(), "Khong co ho so khach hang nao."), "boundary: empty list message");
     }
 
-    // Tiếng Việt UTF-8 kèm CRLF khi tạo và cập nhật hồ sơ khách hàng.
+    // Tiếng Việt UTF-8 kèm CRLF khi tạo và cập nhật hồ sơ khách hàng; đồng thời kiểm chứng P3-03 trim choice & correlationId.
     {
         std::istringstream utf8In(
-            "1\r\nKH-UTF8\r\nNguyễn Thị Ánh\r\n0911223344\r\nCORR-UTF8-C\r\n"
-            "2\r\nKH-UTF8\r\ny\r\nNguyễn Thị Ánh Dương\r\nn\r\nCORR-UTF8-U\r\n"
-            "0\r\n");
+            "  1 \r\nKH-UTF8\r\nNguyễn Thị Ánh\r\n0911223344\r\n  CORR-UTF8-C  \r\n"
+            "\t2\t\r\nKH-UTF8\r\ny\r\nNguyễn Thị Ánh Dương\r\nn\r\n CORR-UTF8-U \r\n"
+            "  0  \r\n");
         std::ostringstream utf8Out;
         menu.run("NVDH", utf8In, utf8Out);
         const Customer* saved = repo.findCustomerById("KH-UTF8");
         check(saved != nullptr && saved->getFullName() == "Nguyễn Thị Ánh Dương" &&
                   saved->getPhoneNumber() == "0911223344",
-              "boundary: UTF-8 Vietnamese customer name preserved with CRLF");
+              "boundary: UTF-8 Vietnamese customer name preserved with CRLF and trimmed choice");
+        check(auditLog.findByCorrelationId("CORR-UTF8-C").size() == 1 &&
+                  auditLog.findByCorrelationId("CORR-UTF8-U").size() == 1,
+              "P3-03: trimmed choice and correlationId recorded cleanly in AuditLog");
     }
 
     // EOF ngay đầu luồng và tại các prompt phụ (create, update y/n thứ hai, query).
