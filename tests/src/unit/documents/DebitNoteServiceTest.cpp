@@ -387,21 +387,21 @@ void testCompletedLifecycleAdjustmentUndoAndIssue() {
 
     const DebitNote* draft = service.findDebitNoteById("DN-DRAFT-1");
     check(draft != nullptr && draft->isDraft(), "draft stored in repository");
-    // 1,200,000 + 150,000 + 100,000 + 150,000 (THC) = 1,600,000.
-    check(draft != nullptr && draft->calculateInitialTotal() == Money(1600000),
-          "draft initial total includes freight, DEM, DET and surcharge");
+    // 2,000,000 (CARGO_VALUE) + 1,200,000 (FREIGHT) + 150,000 (DEM) + 100,000 (DET) + 150,000 (THC) = 3,600,000.
+    check(draft != nullptr && draft->calculateInitialTotal() == Money(3600000),
+          "draft initial total includes cargo value, freight, DEM, DET and surcharge");
 
     // Thêm phiếu điều chỉnh và hoàn tác phiếu điều chỉnh qua UndoService.
     clock.advanceHours(1);
     const DebitNoteOperationResult adjRes = service.addAdjustment(
         "NVCT", "DN-DRAFT-1", "ADJ-1", "DEM", -50000, "Discount agreed", "CORR-3");
     check(adjRes.succeeded(), "adjustment added to draft");
-    check(draft->calculateAdjustedTotal() == Money(1550000), "adjusted total reflects -50000");
+    check(draft->calculateAdjustedTotal() == Money(3550000), "adjusted total reflects -50000");
     check(undoService.pendingCount(Role::NVCT) == 2, "undo stack has 2 NVCT commands");
 
     const UndoResult undoAdj = undoService.undoLast("NVCT", "CORR-4");
     check(undoAdj.succeeded(), "undo last adjustment succeeds");
-    check(draft->calculateAdjustedTotal() == Money(1600000), "total restored after undo adjustment");
+    check(draft->calculateAdjustedTotal() == Money(3600000), "total restored after undo adjustment");
 
     // Thêm điều chỉnh mới rồi phát hành chứng từ bất biến.
     const DebitNoteOperationResult adj2Res = service.addAdjustment(
@@ -418,7 +418,7 @@ void testCompletedLifecycleAdjustmentUndoAndIssue() {
     check(issued != nullptr && issued->isIssued(), "issued DebitNote exists");
     check(issued != nullptr && issued->sourceDraftId() == std::optional<std::string>("DN-DRAFT-1"),
           "issued DebitNote links to sourceDraftId");
-    check(issued != nullptr && issued->calculateAdjustedTotal() == Money(1700000),
+    check(issued != nullptr && issued->calculateAdjustedTotal() == Money(3700000),
           "issued DebitNote preserves effective adjustments");
 
     // C-40: Không thể điều chỉnh hay hoàn tác chứng từ sau khi đã phát hành.
@@ -496,9 +496,74 @@ void testCancelledShipmentAndRollbackSafety() {
 
 } // namespace
 
+void testZeroDemDetOmittedAndLookupRoleAudit() {
+    InMemoryDebitNoteRepo repo;
+    seedCompletedShipment(repo, "SH-ZERO");
+
+    FakeClock clock(DateTime(2026, 12, 19, 9, 0, 0));
+    FakeAuditLogger auditLogger;
+    AuditLog auditLog(clock, auditLogger);
+    UndoService undoService(repo, auditLog);
+
+    FakeFeeCalculator freightCalc(FeeType::Freight, Money(1200000));
+    FakeFeeCalculator demCalc(FeeType::DEM, Money(0));
+    FakeFeeCalculator detCalc(FeeType::DET, Money(0));
+
+    DebitNoteService service(repo, clock, auditLog, undoService, freightCalc, demCalc, detCalc);
+
+    const DebitNoteOperationResult created =
+        service.createDraftDebitNote("NVCT", "DN-ZERO-1", "SH-ZERO", "CORR-Z1");
+    check(created.succeeded(), "NVCT creates draft DebitNote with zero DEM/DET");
+
+    const DebitNote* draft = service.findDebitNoteById("DN-ZERO-1");
+    check(draft != nullptr, "draft DebitNote exists");
+    if (draft != nullptr) {
+        // Expected items: CARGO_VALUE (2,000,000), FREIGHT (1,200,000), SURCHARGE_THC (150,000) -> 3 items, total 3,350,000.
+        check(draft->feeItems().size() == 3, "zero DEM and DET items are omitted from DebitNote");
+        check(draft->calculateInitialTotal() == Money(3350000),
+              "initial total includes cargo value, freight, and surcharge without zero DEM/DET");
+        bool hasCargoValue = false;
+        bool hasDemOrDet = false;
+        for (const DebitNoteFeeItem& item : draft->feeItems()) {
+            if (item.feeItemId() == "CARGO_VALUE") {
+                hasCargoValue = true;
+            }
+            if (item.feeItemId() == "DEM" || item.feeItemId() == "DET") {
+                hasDemOrDet = true;
+            }
+        }
+        check(hasCargoValue, "CARGO_VALUE fee item is present for Completed shipment");
+        check(!hasDemOrDet, "DEM and DET fee items are not inserted when zero");
+    }
+
+    const std::size_t auditBeforeLookup = auditLogger.entryCount();
+    std::string errMsg;
+    check(service.findDebitNoteById("NVDH", "DN-ZERO-1", "CORR-Z2", &errMsg) == nullptr,
+          "NVDH rejected from looking up DebitNote by ID");
+    check(!errMsg.empty(), "error message populated on unauthorized lookup by ID");
+    check(auditLogger.entryCount() == auditBeforeLookup + 1,
+          "unauthorized lookup by ID recorded in AuditLog");
+
+    errMsg.clear();
+    check(service.findDebitNotesByShipmentId("", "SH-ZERO", "CORR-Z3", &errMsg).empty(),
+          "missing role rejected from looking up DebitNotes by shipment");
+    check(!errMsg.empty(), "error message populated on missing role lookup by shipment");
+    check(auditLogger.entryCount() == auditBeforeLookup + 2,
+          "missing role lookup by shipment recorded in AuditLog");
+
+    errMsg.clear();
+    const DebitNote* allowed = service.findDebitNoteById("NVCT", "DN-ZERO-1", "CORR-Z4", &errMsg);
+    check(allowed != nullptr && errMsg.empty(), "NVCT authorized to look up DebitNote by ID");
+    const std::vector<const DebitNote*> allowedList =
+        service.findDebitNotesByShipmentId("NVCT", "SH-ZERO", "CORR-Z5", &errMsg);
+    check(allowedList.size() == 1 && errMsg.empty(),
+          "NVCT authorized to look up DebitNotes by shipment");
+}
+
 int main() {
     testCompletedLifecycleAdjustmentUndoAndIssue();
     testCancelledShipmentAndRollbackSafety();
+    testZeroDemDetOmittedAndLookupRoleAudit();
 
     if (g_failedChecks != 0) {
         std::cerr << "DebitNoteServiceTest failed with " << g_failedChecks << " error(s).\n";

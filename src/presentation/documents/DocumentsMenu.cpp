@@ -122,9 +122,9 @@ void DocumentsMenu::run(const std::string& rawRoleCode,
         } else if (choice == "4") {
             handleIssueDebitNote(rawRoleCode, input, output);
         } else if (choice == "5") {
-            handleLookupByDebitNoteId(input, output);
+            handleLookupByDebitNoteId(rawRoleCode, input, output);
         } else if (choice == "6") {
-            handleLookupByShipmentId(input, output);
+            handleLookupByShipmentId(rawRoleCode, input, output);
         } else {
             output << "[LOI] Lua chon khong hop le: " << choice << ". Vui long chon tu 0 den 6.\n";
         }
@@ -389,7 +389,9 @@ void DocumentsMenu::handleIssueDebitNote(const std::string& rawRoleCode,
     showOperationResult(result, output);
 }
 
-void DocumentsMenu::handleLookupByDebitNoteId(std::istream& input, std::ostream& output) const {
+void DocumentsMenu::handleLookupByDebitNoteId(const std::string& rawRoleCode,
+                                              std::istream& input,
+                                              std::ostream& output) {
     output << "Nhap ma Debit Note can tra cuu: ";
     std::string debitNoteId;
     if (!readLine(input, debitNoteId)) {
@@ -397,7 +399,14 @@ void DocumentsMenu::handleLookupByDebitNoteId(std::istream& input, std::ostream&
         return;
     }
 
-    const DebitNote* dn = debitNoteService_.findDebitNoteById(debitNoteId);
+    std::string errorMsg;
+    const std::string correlationId = resolveCorrelationId("");
+    const DebitNote* dn = debitNoteService_.findDebitNoteById(
+        rawRoleCode, debitNoteId, correlationId, &errorMsg);
+    if (!errorMsg.empty()) {
+        output << "[TU CHOI] " << errorMsg << '\n';
+        return;
+    }
     if (dn == nullptr) {
         output << "[THONG BAO] Khong tim thay Debit Note voi ma: "
                << text::trimAscii(debitNoteId) << '\n';
@@ -406,7 +415,9 @@ void DocumentsMenu::handleLookupByDebitNoteId(std::istream& input, std::ostream&
     showDebitNoteDetail(*dn, output);
 }
 
-void DocumentsMenu::handleLookupByShipmentId(std::istream& input, std::ostream& output) const {
+void DocumentsMenu::handleLookupByShipmentId(const std::string& rawRoleCode,
+                                             std::istream& input,
+                                             std::ostream& output) {
     output << "Nhap ma lo hang (Shipment ID) can tra cuu: ";
     std::string shipmentId;
     if (!readLine(input, shipmentId)) {
@@ -414,8 +425,15 @@ void DocumentsMenu::handleLookupByShipmentId(std::istream& input, std::ostream& 
         return;
     }
 
+    std::string errorMsg;
+    const std::string correlationId = resolveCorrelationId("");
     const std::vector<const DebitNote*> notes =
-        debitNoteService_.findDebitNotesByShipmentId(shipmentId);
+        debitNoteService_.findDebitNotesByShipmentId(
+            rawRoleCode, shipmentId, correlationId, &errorMsg);
+    if (!errorMsg.empty()) {
+        output << "[TU CHOI] " << errorMsg << '\n';
+        return;
+    }
     if (notes.empty()) {
         output << "[THONG BAO] Khong co Debit Note nao cho lo hang: "
                << text::trimAscii(shipmentId) << '\n';

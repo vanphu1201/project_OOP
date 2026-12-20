@@ -326,6 +326,8 @@ void testNvdhDemDetScanAndRoleForwarding() {
         "1\nabc\n"
         "1\n0\n"
         "2\nDN-DENIED\nSH-DONE\nCORR-NVDH-1\n"
+        "5\nDN-DENIED\n"
+        "6\nSH-DONE\n"
         "9\n"
         "0\n");
     std::ostringstream output;
@@ -342,8 +344,10 @@ void testNvdhDemDetScanAndRoleForwarding() {
           "Zero threshold rejected by Domain Core");
     check(contains(out, "Only NVCT is authorized to create a draft DebitNote."),
           "NVDH role forwarded to DebitNoteService without UI bypass");
-    check(auditLogger.entryCount() == 1,
-          "Denied DebitNote attempt by NVDH recorded in AuditLog");
+    check(contains(out, "[TU CHOI] Only NVCT is authorized to look up DebitNotes."),
+          "NVDH lookup attempts rejected via DebitNoteService");
+    check(auditLogger.entryCount() == 3,
+          "Denied DebitNote create and lookup attempts by NVDH recorded in AuditLog");
     check(contains(out, "[LOI] Lua chon khong hop le: 9"),
           "Invalid menu choice reported");
     check(contains(out, "Da thoat menu chung tu."), "Menu exits cleanly on 0");
@@ -397,9 +401,9 @@ void testNvctFullDebitNoteFlowAndLookup() {
           "Non-numeric adjustment amount caught at input layer");
     check(contains(out, "AdjustmentNote added to draft DebitNote."),
           "NVCT adds AdjustmentNote successfully");
-    check(contains(out, "Tong goc         : 1450000 VND"),
-          "Lookup displays initial total (1,000,000 + 200,000 + 100,000 + 150,000)");
-    check(contains(out, "Tong sau dieu ch : 1400000 VND"),
+    check(contains(out, "Tong goc         : 1950000 VND"),
+          "Lookup displays initial total (500,000 + 1,000,000 + 200,000 + 100,000 + 150,000)");
+    check(contains(out, "Tong sau dieu ch : 1900000 VND"),
           "Lookup displays adjusted total after -50,000");
     check(contains(out, "DebitNote issued successfully."),
           "NVCT issues immutable DebitNote");

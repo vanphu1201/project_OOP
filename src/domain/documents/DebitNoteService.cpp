@@ -32,6 +32,8 @@ namespace {
 constexpr const char* kOpCreateDraft = "CREATE_DRAFT_DEBIT_NOTE";
 constexpr const char* kOpAddAdjustment = "ADD_ADJUSTMENT_NOTE";
 constexpr const char* kOpIssueDebitNote = "ISSUE_DEBIT_NOTE";
+constexpr const char* kOpLookupById = "LOOKUP_DEBIT_NOTE_BY_ID";
+constexpr const char* kOpLookupByShipment = "LOOKUP_DEBIT_NOTES_BY_SHIPMENT";
 
 std::string safeAuditObjectId(const std::string& candidate) {
     const std::string trimmed = text::trimAscii(candidate);
@@ -373,6 +375,11 @@ DebitNoteOperationResult DebitNoteService::createDraftDebitNote(const std::strin
                 throw std::runtime_error("Missing or ambiguous applicable tariff for DEM/DET.");
             }
 
+            const Money cargoValue = booking->calculateTotalCargoValue();
+            if (cargoValue > Money(0)) {
+                feeItems.emplace_back("CARGO_VALUE", "Total Cargo Value", cargoValue);
+            }
+
             const FeeCalculationContext freightCtx{
                 *booking, *shipment, *route, *freightTariff, booking->getBookingDate()
             };
@@ -383,10 +390,14 @@ DebitNoteOperationResult DebitNoteService::createDraftDebitNote(const std::strin
                 *booking, *shipment, *route, *demDetTariff, *arrivedAt
             };
             const Money demFee = demCalculator_.calculate(demDetCtx);
-            feeItems.emplace_back("DEM", "Demurrage (DEM) Fee", demFee);
+            if (demFee > Money(0)) {
+                feeItems.emplace_back("DEM", "Demurrage (DEM) Fee", demFee);
+            }
 
             const Money detFee = detCalculator_.calculate(demDetCtx);
-            feeItems.emplace_back("DET", "Detention (DET) Fee", detFee);
+            if (detFee > Money(0)) {
+                feeItems.emplace_back("DET", "Detention (DET) Fee", detFee);
+            }
 
             for (const SurchargeRecord& surcharge : shipment->getSurcharges()) {
                 const std::string code(toString(surcharge.getSurchargeType()));
@@ -849,6 +860,77 @@ std::vector<const DebitNote*> DebitNoteService::findDebitNotesByShipmentId(
         }
     }
     return result;
+}
+
+const DebitNote* DebitNoteService::findDebitNoteById(const std::string& rawRoleCode,
+                                                     const std::string& debitNoteId,
+                                                     const std::string& correlationId,
+                                                     std::string* errorOut) {
+    const std::string cleanCorrelationId = text::requireNonBlank(correlationId, "correlationId");
+    const std::optional<Role> parsedRole = parseRole(rawRoleCode);
+    if (!parsedRole.has_value()) {
+        const std::string reason = "Invalid or missing role code.";
+        auditLog_.recordFailure(
+            rawRoleCode,
+            kOpLookupById,
+            cleanCorrelationId,
+            {AffectedObjectChange("DebitNote", safeAuditObjectId(debitNoteId), "", "")},
+            reason);
+        if (errorOut != nullptr) {
+            *errorOut = reason;
+        }
+        return nullptr;
+    }
+    if (*parsedRole != Role::NVCT) {
+        const std::string reason = "Only NVCT is authorized to look up DebitNotes.";
+        auditLog_.recordFailure(
+            roleToString(*parsedRole),
+            kOpLookupById,
+            cleanCorrelationId,
+            {AffectedObjectChange("DebitNote", safeAuditObjectId(debitNoteId), "", "")},
+            reason);
+        if (errorOut != nullptr) {
+            *errorOut = reason;
+        }
+        return nullptr;
+    }
+    return findDebitNoteById(debitNoteId);
+}
+
+std::vector<const DebitNote*> DebitNoteService::findDebitNotesByShipmentId(
+    const std::string& rawRoleCode,
+    const std::string& shipmentId,
+    const std::string& correlationId,
+    std::string* errorOut) {
+    const std::string cleanCorrelationId = text::requireNonBlank(correlationId, "correlationId");
+    const std::optional<Role> parsedRole = parseRole(rawRoleCode);
+    if (!parsedRole.has_value()) {
+        const std::string reason = "Invalid or missing role code.";
+        auditLog_.recordFailure(
+            rawRoleCode,
+            kOpLookupByShipment,
+            cleanCorrelationId,
+            {AffectedObjectChange("Shipment", safeAuditObjectId(shipmentId), "", "")},
+            reason);
+        if (errorOut != nullptr) {
+            *errorOut = reason;
+        }
+        return {};
+    }
+    if (*parsedRole != Role::NVCT) {
+        const std::string reason = "Only NVCT is authorized to look up DebitNotes.";
+        auditLog_.recordFailure(
+            roleToString(*parsedRole),
+            kOpLookupByShipment,
+            cleanCorrelationId,
+            {AffectedObjectChange("Shipment", safeAuditObjectId(shipmentId), "", "")},
+            reason);
+        if (errorOut != nullptr) {
+            *errorOut = reason;
+        }
+        return {};
+    }
+    return findDebitNotesByShipmentId(shipmentId);
 }
 
 } // namespace logistics
