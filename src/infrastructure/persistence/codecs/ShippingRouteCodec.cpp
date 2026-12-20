@@ -16,7 +16,7 @@ std::string joinList(const std::vector<std::string>& items) {
         if (i > 0) {
             out.push_back(';');
         }
-        out += codec_utils::escapeField(items[i]);
+        out += codec_utils::escapeCodecField(items[i]);
     }
     return out;
 }
@@ -26,8 +26,8 @@ std::vector<std::string> splitList(const std::string& encoded) {
     if (encoded.empty()) {
         return result;
     }
-    for (const auto& item : codec_utils::splitEscaped(encoded, ';')) {
-        result.push_back(codec_utils::unescapeField(item));
+    for (const auto& item : codec_utils::splitEscapedCodecFields(encoded, ';')) {
+        result.push_back(codec_utils::unescapeCodecField(item));
     }
     return result;
 }
@@ -47,25 +47,22 @@ int parseDistanceKmStrict(const std::string& raw) {
 } // namespace
 
 std::string ShippingRouteCodec::serializeLine(const ShippingRoute& route) {
-    return codec_utils::escapeField(route.getShippingRouteId()) + "|" +
-           codec_utils::escapeField(route.getShippingRouteName()) + "|" +
+    return codec_utils::escapeCodecField(route.getShippingRouteId()) + "|" +
+           codec_utils::escapeCodecField(route.getShippingRouteName()) + "|" +
            std::to_string(route.getDistanceKm()) + "|" +
            joinList(route.getOperatingShippingLineIds());
 }
 
 ShippingRoute ShippingRouteCodec::deserializeLine(const std::string& line) {
-    std::string cleaned = line;
-    if (!cleaned.empty() && cleaned.back() == '\r') {
-        cleaned.pop_back();
-    }
-    const auto fields = codec_utils::splitEscaped(cleaned, '|');
+    const std::string_view cleaned = codec_utils::normalizeCodecLine(line);
+    const auto fields = codec_utils::splitEscapedCodecFields(cleaned, '|');
     if (fields.size() != kShippingRouteFieldCount) {
         throw std::invalid_argument("Dong ShippingRoute phai co dung 4 cot");
     }
 
-    const std::string id = codec_utils::unescapeField(fields[0]);
-    const std::string name = codec_utils::unescapeField(fields[1]);
-    const int distanceKm = parseDistanceKmStrict(codec_utils::unescapeField(fields[2]));
+    const std::string id = codec_utils::unescapeCodecField(fields[0]);
+    const std::string name = codec_utils::unescapeCodecField(fields[1]);
+    const int distanceKm = parseDistanceKmStrict(codec_utils::unescapeCodecField(fields[2]));
     std::vector<std::string> lines = splitList(fields[3]);
 
     return ShippingRoute(id, name, distanceKm, std::move(lines));
@@ -106,7 +103,7 @@ void ShippingRouteCodec::saveToFile(const std::filesystem::path& filePath,
         content += serializeLine(route);
         content.push_back('\n');
     }
-    codec_utils::writeFileAtomic(filePath, content);
+    codec_utils::writeFileAtomically(filePath, content);
 }
 
 void ShippingRouteCodec::saveToFile(const std::filesystem::path& filePath,
@@ -118,15 +115,16 @@ void ShippingRouteCodec::saveToFile(const std::filesystem::path& filePath,
             content.push_back('\n');
         }
     }
-    codec_utils::writeFileAtomic(filePath, content);
+    codec_utils::writeFileAtomically(filePath, content);
 }
 
 std::vector<ShippingRoute> ShippingRouteCodec::loadFromFile(const std::filesystem::path& filePath) {
     std::vector<ShippingRoute> result;
-    if (!std::filesystem::exists(filePath)) {
+    const auto linesOpt = codec_utils::readLinesFromCodecFile(filePath);
+    if (!linesOpt.has_value()) {
         return result;
     }
-    for (const auto& line : codec_utils::readNonEmptyLinesFromFile(filePath)) {
+    for (const auto& line : *linesOpt) {
         result.push_back(deserializeLine(line));
     }
     return result;
