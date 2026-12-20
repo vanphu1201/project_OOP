@@ -186,37 +186,41 @@ int main() {
                 break;
             }
 
-            if (choice == "1") {
-                customerMenu.run(rawRoleCode, std::cin, std::cout);
-            } else if (choice == "2") {
-                bookingMenu.run(rawRoleCode, std::cin, std::cout);
-            } else if (choice == "3") {
-                logistics::presentation::transport::runTransportMenu(
-                    containerService, scheduleMonitor, std::cin, std::cout);
-            } else if (choice == "4") {
-                documentsMenu.run(rawRoleCode, std::cin, std::cout);
-            } else if (choice == "5") {
-                const auto tariffs = repository.getAllTariffs();
-                if (tariffs.empty()) {
-                    std::cout << "Chua co bieu phi nao trong kho du lieu.\n";
-                } else {
-                    for (const Tariff* tariff : tariffs) {
-                        if (tariff != nullptr) {
-                            tariffMenu.show(*tariff, std::cout);
+            try {
+                if (choice == "1") {
+                    customerMenu.run(rawRoleCode, std::cin, std::cout);
+                } else if (choice == "2") {
+                    bookingMenu.run(rawRoleCode, std::cin, std::cout);
+                } else if (choice == "3") {
+                    logistics::presentation::transport::runTransportMenu(
+                        containerService, scheduleMonitor, std::cin, std::cout);
+                } else if (choice == "4") {
+                    documentsMenu.run(rawRoleCode, std::cin, std::cout);
+                } else if (choice == "5") {
+                    const auto tariffs = repository.getAllTariffs();
+                    if (tariffs.empty()) {
+                        std::cout << "Chua co bieu phi nao trong kho du lieu.\n";
+                    } else {
+                        for (const Tariff* tariff : tariffs) {
+                            if (tariff != nullptr) {
+                                tariffMenu.show(*tariff, std::cout);
+                            }
                         }
                     }
+                } else if (choice == "6") {
+                    importMenu.run(rawRoleCode, std::cin, std::cout);
+                } else if (choice == "7") {
+                    undoAuditMenu.run(rawRoleCode, std::cin, std::cout);
+                } else if (choice == "8") {
+                    std::cout << "Nhap ma vai tro (NVDH / NVCT / hoac ma thu nghiem EC3): ";
+                    if (!readLine(std::cin, rawRoleCode)) {
+                        break;
+                    }
+                } else {
+                    std::cout << "Lua chon khong hop le.\n";
                 }
-            } else if (choice == "6") {
-                importMenu.run(rawRoleCode, std::cin, std::cout);
-            } else if (choice == "7") {
-                undoAuditMenu.run(rawRoleCode, std::cin, std::cout);
-            } else if (choice == "8") {
-                std::cout << "Nhap ma vai tro (NVDH / NVCT / hoac ma thu nghiem EC3): ";
-                if (!readLine(std::cin, rawRoleCode)) {
-                    break;
-                }
-            } else {
-                std::cout << "Lua chon khong hop le.\n";
+            } catch (const std::exception& ex) {
+                std::cerr << "Loi khi thuc thi menu: " << ex.what() << '\n';
             }
         }
 

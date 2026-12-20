@@ -2,6 +2,7 @@
 
 #include <cctype>
 #include <exception>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -104,7 +105,7 @@ UndoResult UndoService::undoLast(const std::string& rawRoleCode, const std::stri
     // EC3: Thiếu hoặc sai mã vai trò -> từ chối an toàn và bảo toàn chuỗi thô trong Audit Log.
     const auto parsedRole = parseRole(rawRoleCode);
     if (!parsedRole.has_value()) {
-        const std::string targetId = rawRoleCode.empty() ? "UNKNOWN" : rawRoleCode;
+        const std::string targetId = isBlank(rawRoleCode) ? "UNKNOWN" : rawRoleCode;
         const UndoResult fail = UndoResult::failure(
             "UNDO_LAST",
             {AffectedObjectChange("UndoStack", targetId, "", "")},
@@ -131,41 +132,47 @@ UndoResult UndoService::undoLast(const std::string& rawRoleCode, const std::stri
     bool committed = false;
     std::string committedOpType;
     std::vector<AffectedObjectChange> committedObjects;
+    std::optional<UndoResult> rejectedCmdResult;
 
     try {
-        TransactionScope scope(repository_);
-        UndoResult cmdResult = stack.back()->undo();
+        UndoResult cmdResult = [&]() {
+            TransactionScope scope(repository_);
+            UndoResult result = stack.back()->undo();
+            if (!result.succeeded()) {
+                // Ra khỏi scope để tự động rollback TRƯỚC khi ghi nhật ký lỗi.
+                return result;
+            }
+            // Lưu thông tin trước khi chốt; chỉ gán committed = true khi scope.commit() không ném lỗi.
+            committedOpType = result.operationType();
+            committedObjects = result.affectedObjects();
+            scope.commit();
+            committed = true;
+            return result;
+        }();
 
         if (!cmdResult.succeeded()) {
-            // scope tự rollback khi ra khỏi khối try; giữ nguyên Command trên đỉnh ngăn xếp.
-            return finalizeRejectedUndo(auditLog_, roleText, correlationId, cmdResult);
-        }
+            rejectedCmdResult = std::move(cmdResult);
+        } else {
+            // Dữ liệu nghiệp vụ đã commit -> gỡ Command khỏi đỉnh stack để không hoàn tác lặp.
+            stack.pop_back();
 
-        // Lưu thông tin trước khi chốt; chỉ gán committed = true khi scope.commit() không ném lỗi.
-        committedOpType = cmdResult.operationType();
-        committedObjects = cmdResult.affectedObjects();
-        scope.commit();
-        committed = true;
-
-        // Dữ liệu nghiệp vụ đã commit -> gỡ Command khỏi đỉnh stack để không hoàn tác lặp.
-        stack.pop_back();
-
-        const bool logged = auditLog_.recordSuccess(
-            role,
-            committedOpType,
-            correlationId,
-            mapUndoAuditAction(opType),
-            committedObjects
-        );
-        if (!logged) {
-            // EC-17: không báo thành công giả khi ghi Audit Log thất bại sau khi commit.
-            return UndoResult::failure(
+            const bool logged = auditLog_.recordSuccess(
+                role,
                 committedOpType,
-                unchangedSnapshotsAfterCommit(committedObjects),
-                "Undo committed in repository but failed to append audit log (EC-17)"
+                correlationId,
+                mapUndoAuditAction(opType),
+                committedObjects
             );
+            if (!logged) {
+                // EC-17: không báo thành công giả khi ghi Audit Log thất bại sau khi commit.
+                return UndoResult::failure(
+                    committedOpType,
+                    unchangedSnapshotsAfterCommit(committedObjects),
+                    "Undo committed in repository but failed to append audit log (EC-17)"
+                );
+            }
+            return cmdResult;
         }
-        return cmdResult;
     } catch (const std::exception& ex) {
         if (!committed) {
             // TransactionScope đã tự động rollback; Command vẫn nằm trên đỉnh ngăn xếp.
@@ -183,6 +190,9 @@ UndoResult UndoService::undoLast(const std::string& rawRoleCode, const std::stri
             std::string("Undo committed in repository but audit log threw exception: ") + ex.what()
         );
     }
+
+    // TransactionScope đã rollback xong; ghi nhận từ chối ngoài khối try để không ghi log 2 lần.
+    return finalizeRejectedUndo(auditLog_, roleText, correlationId, *rejectedCmdResult);
 }
 
 std::size_t UndoService::pendingCount(Role role) const noexcept {

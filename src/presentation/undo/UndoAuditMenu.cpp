@@ -6,7 +6,6 @@
 #include <cctype>
 #include <cstdint>
 #include <exception>
-#include <limits>
 #include <string>
 
 namespace logistics {
@@ -108,7 +107,11 @@ void UndoAuditMenu::run(const std::string& rawRoleCode,
         } else if (choice == "2") {
             handleUndo(rawRoleCode, input, output);
         } else if (choice == "3") {
-            showAuditEntries(auditLog_.getAllEntries(), output);
+            try {
+                showAuditEntries(auditLog_.getAllEntries(), output);
+            } catch (const std::exception& ex) {
+                output << "Loi doc nhat ky: " << ex.what() << '\n';
+            }
         } else if (choice == "4") {
             output << "Nhap correlationId: ";
             std::string correlationId;
@@ -116,7 +119,11 @@ void UndoAuditMenu::run(const std::string& rawRoleCode,
                 output << '\n';
                 break;
             }
-            showAuditEntries(auditLog_.findByCorrelationId(correlationId), output);
+            try {
+                showAuditEntries(auditLog_.findByCorrelationId(correlationId), output);
+            } catch (const std::exception& ex) {
+                output << "Loi doc nhat ky: " << ex.what() << '\n';
+            }
         } else if (choice == "5") {
             output << "Nhap objectId: ";
             std::string objectId;
@@ -124,7 +131,11 @@ void UndoAuditMenu::run(const std::string& rawRoleCode,
                 output << '\n';
                 break;
             }
-            showAuditEntries(auditLog_.findByObjectId(objectId), output);
+            try {
+                showAuditEntries(auditLog_.findByObjectId(objectId), output);
+            } catch (const std::exception& ex) {
+                output << "Loi doc nhat ky: " << ex.what() << '\n';
+            }
         } else if (choice == "6") {
             showClockStatus(output);
         } else if (choice == "7") {
