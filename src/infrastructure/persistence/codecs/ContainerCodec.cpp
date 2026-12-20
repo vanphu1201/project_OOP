@@ -38,26 +38,23 @@ ContainerStatus statusFromString(const std::string& value) {
 } // namespace
 
 std::string ContainerCodec::serializeLine(const Container& container) {
-    return codec_utils::escapeField(container.getContainerId()) + "|" +
-           codec_utils::escapeField(statusToString(container.getStatus())) + "|" +
-           codec_utils::escapeField(container.getShippingRouteId()) + "|" +
-           codec_utils::escapeField(container.getShipmentId());
+    return codec_utils::escapeCodecField(container.getContainerId()) + "|" +
+           codec_utils::escapeCodecField(statusToString(container.getStatus())) + "|" +
+           codec_utils::escapeCodecField(container.getShippingRouteId()) + "|" +
+           codec_utils::escapeCodecField(container.getShipmentId());
 }
 
 Container ContainerCodec::deserializeLine(const std::string& line) {
-    std::string cleaned = line;
-    if (!cleaned.empty() && cleaned.back() == '\r') {
-        cleaned.pop_back();
-    }
-    const auto fields = codec_utils::splitEscaped(cleaned, '|');
+    const std::string_view cleaned = codec_utils::normalizeCodecLine(line);
+    const auto fields = codec_utils::splitEscapedCodecFields(cleaned, '|');
     if (fields.size() != kContainerFieldCount) {
         throw std::invalid_argument("Dong Container phai co dung 4 cot");
     }
 
-    const std::string id = codec_utils::unescapeField(fields[0]);
-    const ContainerStatus status = statusFromString(codec_utils::unescapeField(fields[1]));
-    const std::string routeId = codec_utils::unescapeField(fields[2]);
-    const std::string shipmentId = codec_utils::unescapeField(fields[3]);
+    const std::string id = codec_utils::unescapeCodecField(fields[0]);
+    const ContainerStatus status = statusFromString(codec_utils::unescapeCodecField(fields[1]));
+    const std::string routeId = codec_utils::unescapeCodecField(fields[2]);
+    const std::string shipmentId = codec_utils::unescapeCodecField(fields[3]);
 
     return Container(id, status, routeId, shipmentId);
 }
@@ -97,7 +94,7 @@ void ContainerCodec::saveToFile(const std::filesystem::path& filePath,
         content += serializeLine(container);
         content.push_back('\n');
     }
-    codec_utils::writeFileAtomic(filePath, content);
+    codec_utils::writeFileAtomically(filePath, content);
 }
 
 void ContainerCodec::saveToFile(const std::filesystem::path& filePath,
@@ -109,15 +106,16 @@ void ContainerCodec::saveToFile(const std::filesystem::path& filePath,
             content.push_back('\n');
         }
     }
-    codec_utils::writeFileAtomic(filePath, content);
+    codec_utils::writeFileAtomically(filePath, content);
 }
 
 std::vector<Container> ContainerCodec::loadFromFile(const std::filesystem::path& filePath) {
     std::vector<Container> result;
-    if (!std::filesystem::exists(filePath)) {
+    const auto linesOpt = codec_utils::readLinesFromCodecFile(filePath);
+    if (!linesOpt.has_value()) {
         return result;
     }
-    for (const auto& line : codec_utils::readNonEmptyLinesFromFile(filePath)) {
+    for (const auto& line : *linesOpt) {
         result.push_back(deserializeLine(line));
     }
     return result;
