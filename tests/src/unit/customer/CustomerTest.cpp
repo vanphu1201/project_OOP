@@ -49,6 +49,12 @@ void testValidConstructionAndTrimming() {
     check(trimmed.getCustomerId() == "CUST-002", "customerId trimmed");
     check(trimmed.getFullName() == "Tran Thi B", "fullName trimmed");
     check(trimmed.getPhoneNumber() == "0000000000", "all-zero 10-digit phone valid");
+
+    // Kiểm tra StringUtils::isAsciiWhitespace an toàn với chuỗi UTF-8 tiếng Việt và mọi khoảng trắng ASCII.
+    Customer utf8Customer("\f\vCUST-003\r\n", " \t\f\vNguyễn Văn Á\r\n ", "0901234567");
+    check(utf8Customer.getCustomerId() == "CUST-003", "customerId trims ASCII form-feed/vertical-tab");
+    check(utf8Customer.getFullName() == "Nguyễn Văn Á",
+          "UTF-8 Vietnamese fullName preserved after ASCII trim");
 }
 
 void testInvalidConstruction() {

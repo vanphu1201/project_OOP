@@ -248,6 +248,23 @@ void testValueEqualityAndCopyMove() {
     check(err1 == err2, "equal error results match after trim");
     check(err1 != err3, "different error status with same reason not equal");
 
+    // Kiểm tra operator==/!= cho nhánh emptyOperations (so đủ snapshot Customer và message).
+    CustomerOperationQueryResult empty1 =
+        CustomerOperationQueryResult::emptyOperations(c1, "No operations");
+    CustomerOperationQueryResult empty2 =
+        CustomerOperationQueryResult::emptyOperations(c1, "  No operations  ");
+    CustomerOperationQueryResult emptyDiffName =
+        CustomerOperationQueryResult::emptyOperations(c1Updated, "No operations");
+    CustomerOperationQueryResult emptyDiffPhone =
+        CustomerOperationQueryResult::emptyOperations(c1DiffPhone, "No operations");
+    CustomerOperationQueryResult emptyDiffMsg =
+        CustomerOperationQueryResult::emptyOperations(c1, "No matching operations");
+    check(empty1 == empty2, "equal emptyOperations results match after trim");
+    check(!(empty1 != empty2), "operator!= consistent for equal emptyOperations");
+    check(empty1 != emptyDiffName, "emptyOperations with different fullName not equal");
+    check(empty1 != emptyDiffPhone, "emptyOperations with different phoneNumber not equal");
+    check(empty1 != emptyDiffMsg, "emptyOperations with different message not equal");
+
     CustomerOperationQueryResult copied = r1;
     check(copied == r1, "copy equals original");
     CustomerOperationQueryResult moved = std::move(copied);
