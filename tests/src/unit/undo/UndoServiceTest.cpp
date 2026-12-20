@@ -263,10 +263,15 @@ void testEmptyStackAndInvalidRole() {
     const UndoResult badRole = service.undoLast("ADMIN", "CORR-E3");
     expectTrue(!badRole.succeeded(), "EC3 invalid role returns failure");
 
+    // EC3: mã vai trò toàn khoảng trắng (P1-09: không được ném ngoại lệ ở AffectedObjectChange)
+    const UndoResult blankRole = service.undoLast("   ", "CORR-E4");
+    expectTrue(!blankRole.succeeded(), "EC3 whitespace-only role returns failure");
+
     const auto logs = logger.readAll();
-    expectEqual(logs.size(), std::size_t{3}, "all 3 rejections logged");
+    expectEqual(logs.size(), std::size_t{4}, "all 4 rejections logged");
     expectEqual(logs[1].roleCode(), std::string(""), "empty rawRoleCode preserved in AuditLog");
     expectEqual(logs[2].roleCode(), std::string("ADMIN"), "invalid rawRoleCode preserved in AuditLog");
+    expectEqual(logs[3].roleCode(), std::string("   "), "whitespace rawRoleCode preserved in AuditLog");
 
     std::cout << "[GROUP] UndoService EC1 & EC3 boundaries: done\n";
 }
