@@ -2,6 +2,7 @@
 
 #include "domain/audit/AuditLogEntry.h"
 #include "domain/booking/Booking.h"
+#include "domain/customer/CustomerOperationService.h"
 #include "domain/booking/Shipment.h"
 #include "domain/booking/ShipmentStatus.h"
 #include "domain/booking/SurchargeRecord.h"
@@ -181,14 +182,16 @@ DebitNoteService::DebitNoteService(IDataRepository& repository,
                                    UndoService& undoService,
                                    const IFeeCalculator& freightCalculator,
                                    const IFeeCalculator& demCalculator,
-                                   const IFeeCalculator& detCalculator)
+                                   const IFeeCalculator& detCalculator,
+                                   CustomerOperationService* customerOperationService)
     : repository_(repository),
       clock_(clock),
       auditLog_(auditLog),
       undoService_(undoService),
       freightCalculator_(freightCalculator),
       demCalculator_(demCalculator),
-      detCalculator_(detCalculator) {
+      detCalculator_(detCalculator),
+      customerOperationService_(customerOperationService) {
     if (freightCalculator_.getFeeType() != FeeType::Freight) {
         throw std::invalid_argument("DebitNoteService requires a Freight IFeeCalculator.");
     }
@@ -692,9 +695,11 @@ DebitNoteOperationResult DebitNoteService::issueDebitNote(const std::string& raw
     }
 
     try {
+        const std::string bookingId = draft->shipmentId();
         auto issued = std::make_unique<DebitNote>(
             draft->createIssuedSnapshot(*cleanIssuedId, clock_.now()));
         const std::string issuedAfterSnap = snapshotDebitNote(*issued);
+        std::optional<AffectedObjectChange> customerOpAuditChange;
 
         {
             TransactionScope scope(repository_);
@@ -702,7 +707,26 @@ DebitNoteOperationResult DebitNoteService::issueDebitNote(const std::string& raw
                 throw std::runtime_error("Repository failed to remove draft DebitNote during issue.");
             }
             repository_.addDebitNote(std::move(issued));
+
+            if (customerOperationService_ != nullptr) {
+                const CustomerOperationSyncResult syncResult =
+                    customerOperationService_->updateOnDebitNoteIssued(
+                        roleCode, bookingId, *cleanIssuedId, cleanCorrelationId);
+                if (!syncResult.succeeded()) {
+                    throw std::runtime_error(syncResult.message());
+                }
+                customerOpAuditChange = syncResult.auditChange();
+            }
+
             scope.commit();
+        }
+
+        std::vector<AffectedObjectChange> auditChanges{
+            AffectedObjectChange("DebitNote", *cleanDraftId, draftBeforeSnap, ""),
+            AffectedObjectChange("DebitNote", *cleanIssuedId, "", issuedAfterSnap)
+        };
+        if (customerOpAuditChange.has_value()) {
+            auditChanges.push_back(*customerOpAuditChange);
         }
 
         const bool logged = auditLog_.recordSuccess(
@@ -710,10 +734,7 @@ DebitNoteOperationResult DebitNoteService::issueDebitNote(const std::string& raw
             kOpIssueDebitNote,
             cleanCorrelationId,
             AuditActionKind::Replace,
-            {
-                AffectedObjectChange("DebitNote", *cleanDraftId, draftBeforeSnap, ""),
-                AffectedObjectChange("DebitNote", *cleanIssuedId, "", issuedAfterSnap)
-            });
+            std::move(auditChanges));
 
         return DebitNoteOperationResult::success(
             kOpIssueDebitNote,
