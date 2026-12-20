@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 namespace logistics {
@@ -17,7 +18,7 @@ struct ScheduleDelayWarning {
     std::string shippingRouteId;
     int plannedDurationHours = 0;
     int actualOrElapsedHours = 0;
-    int delayHours = 0;
+    std::int64_t delayHours = 0;
     DelaySeverity severity = DelaySeverity::OnTime;
     std::string reason;
 
