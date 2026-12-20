@@ -48,6 +48,7 @@ add_executable(logistics_fcl
     src/domain/fees/Tariff.cpp
     src/domain/fees/FreightFeeCalculator.cpp
     src/domain/fees/DemDetFeeCalculator.cpp
+    src/domain/fees/TariffQueryService.cpp
     src/domain/import/ImportReport.cpp
     src/domain/import/ImportValidator.cpp
     src/domain/import/ImportService.cpp
@@ -68,6 +69,7 @@ add_executable(logistics_fcl
     src/infrastructure/persistence/codecs/BookingCodec.cpp
     src/infrastructure/persistence/codecs/ShipmentCodec.cpp
     src/infrastructure/persistence/codecs/DebitNoteCodec.cpp
+    src/infrastructure/persistence/codecs/TariffCodec.cpp
     # Presentation
     src/presentation/undo/UndoAuditMenu.cpp
     src/presentation/booking/BookingMenu.cpp

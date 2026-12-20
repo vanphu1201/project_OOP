@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <iomanip>
 #include <limits>
+#include <locale>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -148,6 +149,7 @@ public:
     // Định dạng chuẩn thống nhất cho lưu file, CSV và nhật ký: "YYYY-MM-DD HH:MM:SS".
     std::string toString() const {
         std::ostringstream oss;
+        oss.imbue(std::locale::classic());
         oss << std::setfill('0')
             << std::setw(4) << year_ << '-'
             << std::setw(2) << month_ << '-'
@@ -161,6 +163,7 @@ public:
     // Định dạng chỉ phần ngày: "YYYY-MM-DD".
     std::string toDateString() const {
         std::ostringstream oss;
+        oss.imbue(std::locale::classic());
         oss << std::setfill('0')
             << std::setw(4) << year_ << '-'
             << std::setw(2) << month_ << '-'

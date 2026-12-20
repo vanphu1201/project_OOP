@@ -18,6 +18,7 @@
 #include "domain/fees/DemDetFeeCalculator.h"
 #include "domain/fees/FreightFeeCalculator.h"
 #include "domain/fees/Tariff.h"
+#include "domain/fees/TariffQueryService.h"
 #include "domain/import/ImportService.h"
 #include "domain/import/ImportValidator.h"
 #include "domain/interfaces/IClock.h"
@@ -132,6 +133,7 @@ int main() {
         FreightFeeCalculator freightCalculator;
         DemDetFeeCalculator demCalculator(FeeType::DEM);
         DemDetFeeCalculator detCalculator(FeeType::DET);
+        TariffQueryService tariffQueryService(repository, auditLog);
 
         DebitNoteService debitNoteService(
             repository,
@@ -197,16 +199,7 @@ int main() {
                 } else if (choice == "4") {
                     documentsMenu.run(rawRoleCode, std::cin, std::cout);
                 } else if (choice == "5") {
-                    const auto tariffs = repository.getAllTariffs();
-                    if (tariffs.empty()) {
-                        std::cout << "Chua co bieu phi nao trong kho du lieu.\n";
-                    } else {
-                        for (const Tariff* tariff : tariffs) {
-                            if (tariff != nullptr) {
-                                tariffMenu.show(*tariff, std::cout);
-                            }
-                        }
-                    }
+                    tariffMenu.run(rawRoleCode, tariffQueryService, std::cout);
                 } else if (choice == "6") {
                     importMenu.run(rawRoleCode, std::cin, std::cout);
                 } else if (choice == "7") {
