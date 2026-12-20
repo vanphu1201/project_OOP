@@ -139,13 +139,13 @@ void Shipment::cancel(const Money& fee, const DateTime& time) {
 }
 
 void Shipment::assignContainer(std::string containerId) {
-    std::string validatedContainerId = text::requireIdentifier(containerId, "containerId");
     if (status_ != ShipmentStatus::BookingIssued) {
         throw std::logic_error("Container can only be assigned when Shipment is BookingIssued.");
     }
     if (containerId_.has_value()) {
         throw std::logic_error("Shipment already has an assigned container.");
     }
+    std::string validatedContainerId = text::requireIdentifier(containerId, "containerId");
 
     containerId_ = std::move(validatedContainerId);
 }
