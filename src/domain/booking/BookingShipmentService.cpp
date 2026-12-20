@@ -99,13 +99,32 @@ std::string containerStatusToString(ContainerStatus status) noexcept {
 }
 
 std::string snapshotBooking(const Booking& booking) {
+    std::string cargoTotalText;
+    try {
+        cargoTotalText = std::to_string(booking.calculateTotalCargoValue().getValue());
+    } catch (const std::overflow_error&) {
+        cargoTotalText = "OVERFLOW";
+    }
     return "bookingId=" + booking.getBookingId()
          + ";customerId=" + booking.getCustomerId()
          + ";line=" + booking.getShippingLineId()
          + ";route=" + booking.getRouteId()
          + ";status=" + std::string(toString(booking.getStatus()))
          + ";cargoItems=" + std::to_string(booking.getCargoItems().size())
-         + ";cargoTotal=" + std::to_string(booking.calculateTotalCargoValue().getValue());
+         + ";cargoTotal=" + cargoTotalText;
+}
+
+bool hasCargoTotalOverflow(const std::vector<CargoItem>& cargoItems) noexcept {
+    std::int64_t total = 0;
+    constexpr std::int64_t kMaxInt64 = std::numeric_limits<std::int64_t>::max();
+    for (const CargoItem& item : cargoItems) {
+        const std::int64_t amount = item.getAmount().getValue();
+        if (amount > kMaxInt64 - total) {
+            return true;
+        }
+        total += amount;
+    }
+    return false;
 }
 
 std::string snapshotShipment(const Shipment& shipment) {
@@ -171,12 +190,17 @@ BookingShipmentResult rejectWithAudit(AuditLog& auditLog,
                                       std::optional<std::string> bookingId = std::nullopt,
                                       std::optional<Booking> booking = std::nullopt,
                                       std::optional<Shipment> shipment = std::nullopt) {
-    const bool logged = auditLog.recordFailure(
-        rawRoleCode,
-        operationType,
-        correlationId,
-        std::move(affectedObjects),
-        reason);
+    bool logged = false;
+    try {
+        logged = auditLog.recordFailure(
+            rawRoleCode,
+            operationType,
+            correlationId,
+            std::move(affectedObjects),
+            reason);
+    } catch (...) {
+        logged = false;
+    }
     const std::string finalMessage = logged
         ? reason
         : reason + " (audit logging failed - EC-17)";
@@ -391,6 +415,12 @@ std::string BookingShipmentService::generateUniqueBookingShipmentId() const {
             observeId(op->getBookingId());
         }
     }
+    for (const DebitNote* dn : repository_.getAllDebitNotes()) {
+        if (dn != nullptr) {
+            observeId(dn->shipmentId());
+            observeId(dn->debitNoteId());
+        }
+    }
 
     std::uint64_t nextNumber = maxNumber;
     while (true) {
@@ -401,7 +431,9 @@ std::string BookingShipmentService::generateUniqueBookingShipmentId() const {
         std::string candidate = formatGeneratedBookingId(nextNumber);
         if (!repository_.existsBooking(candidate) &&
             !repository_.existsShipment(candidate) &&
-            !repository_.existsCustomerOperation(candidate)) {
+            !repository_.existsCustomerOperation(candidate) &&
+            !repository_.existsDebitNote(candidate) &&
+            !hasAnyDebitNoteForShipment(repository_, candidate)) {
             return candidate;
         }
     }
@@ -474,6 +506,18 @@ BookingShipmentResult BookingShipmentService::createBookingAndShipment(
             BookingShipmentStatus::InvalidInput,
             {AffectedObjectChange("ShippingRoute", "UNKNOWN", "", "")},
             "routeId must not be empty or contain internal whitespace.");
+    }
+
+    // Kiểm tra chống tràn số tổng giá trị hàng hóa (INT64_MAX) ngay bước validate đầu (P1-14).
+    if (hasCargoTotalOverflow(cargoItems)) {
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(Role::NVDH),
+            kOpCreateBookingShipment,
+            cleanCorrelationId,
+            BookingShipmentStatus::InvalidInput,
+            {AffectedObjectChange("Booking", *cleanCustomerId, "", "")},
+            "Total cargo value overflows INT64_MAX.");
     }
 
     // Kiểm tra tồn tại Customer (C-05).
@@ -555,8 +599,18 @@ BookingShipmentResult BookingShipmentService::createBookingAndShipment(
                                  now,
                                  cutOffTime,
                                  cargoItems);
+        (void)candidateBooking->calculateTotalCargoValue();
         candidateShipment.emplace(generatedId, *cleanLineId, *cleanRouteId, now);
     } catch (const std::invalid_argument& ex) {
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(Role::NVDH),
+            kOpCreateBookingShipment,
+            cleanCorrelationId,
+            BookingShipmentStatus::InvalidInput,
+            {AffectedObjectChange("Booking", generatedId, "", "")},
+            ex.what());
+    } catch (const std::overflow_error& ex) {
         return rejectWithAudit(
             auditLog_,
             roleToString(Role::NVDH),
@@ -628,20 +682,33 @@ BookingShipmentResult BookingShipmentService::createBookingAndShipment(
             syncFailureReason);
     }
 
-    const bool logged = auditLog_.recordSuccess(
-        Role::NVDH,
-        kOpCreateBookingShipment,
-        cleanCorrelationId,
-        AuditActionKind::Create,
-        std::move(affectedObjects));
+    bool logged = false;
+    std::string postCommitError;
+    try {
+        logged = auditLog_.recordSuccess(
+            Role::NVDH,
+            kOpCreateBookingShipment,
+            cleanCorrelationId,
+            AuditActionKind::Create,
+            std::move(affectedObjects));
+    } catch (const std::exception& ex) {
+        logged = false;
+        postCommitError = ex.what();
+    } catch (...) {
+        logged = false;
+        postCommitError = "unknown post-commit exception";
+    }
     if (!logged) {
+        std::string message =
+            "Booking and Shipment persisted in repository, but audit logging failed (EC-17)";
+        message += postCommitError.empty() ? "." : (": " + postCommitError);
         return BookingShipmentResult::failure(
             BookingShipmentStatus::AuditLogFailed,
             false,
             generatedId,
-            *candidateBooking,
-            *candidateShipment,
-            "Booking and Shipment persisted in repository, but audit logging failed (EC-17).");
+            std::move(*candidateBooking),
+            std::move(*candidateShipment),
+            std::move(message));
     }
 
     return BookingShipmentResult::success(
@@ -837,27 +904,40 @@ BookingShipmentResult BookingShipmentService::assignContainer(
             std::string("Failed to persist container assignment: ") + ex.what());
     }
 
-    if (undoService_ != nullptr) {
-        undoService_->registerCommand(Role::NVDH, std::move(undoCommand));
+    bool logged = false;
+    std::string postCommitError;
+    try {
+        if (undoService_ != nullptr) {
+            undoService_->registerCommand(Role::NVDH, std::move(undoCommand));
+        }
+        std::vector<AffectedObjectChange> affectedObjects;
+        affectedObjects.reserve(2);
+        affectedObjects.emplace_back("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentAfterSnap);
+        affectedObjects.emplace_back("Container", *cleanContainerId, containerBeforeSnap, containerAfterSnap);
+        logged = auditLog_.recordSuccess(
+            Role::NVDH,
+            kOpAssignContainer,
+            cleanCorrelationId,
+            AuditActionKind::Update,
+            std::move(affectedObjects));
+    } catch (const std::exception& ex) {
+        logged = false;
+        postCommitError = ex.what();
+    } catch (...) {
+        logged = false;
+        postCommitError = "unknown post-commit exception";
     }
-
-    const bool logged = auditLog_.recordSuccess(
-        Role::NVDH,
-        kOpAssignContainer,
-        cleanCorrelationId,
-        AuditActionKind::Update,
-        {
-            AffectedObjectChange("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentAfterSnap),
-            AffectedObjectChange("Container", *cleanContainerId, containerBeforeSnap, containerAfterSnap)
-        });
     if (!logged) {
+        std::string message =
+            "Container assigned in repository, but audit logging failed (EC-17)";
+        message += postCommitError.empty() ? "." : (": " + postCommitError);
         return BookingShipmentResult::failure(
             BookingShipmentStatus::AuditLogFailed,
             false,
             *cleanShipmentId,
             bookingCopy,
-            updatedShipment,
-            "Container assigned in repository, but audit logging failed (EC-17).");
+            std::move(updatedShipment),
+            std::move(message));
     }
 
     return BookingShipmentResult::success(
@@ -1030,27 +1110,39 @@ BookingShipmentResult BookingShipmentService::advanceShipmentStatus(
             std::string("Failed to persist Shipment status update: ") + ex.what());
     }
 
-    std::vector<AffectedObjectChange> affectedObjects;
-    affectedObjects.emplace_back("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentAfterSnap);
-    if (releasedContainer.has_value()) {
-        affectedObjects.emplace_back("Container", releasedContainer->getContainerId(),
-                                     containerBeforeSnap, containerAfterSnap);
+    bool logged = false;
+    std::string postCommitError;
+    try {
+        std::vector<AffectedObjectChange> affectedObjects;
+        affectedObjects.emplace_back("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentAfterSnap);
+        if (releasedContainer.has_value()) {
+            affectedObjects.emplace_back("Container", releasedContainer->getContainerId(),
+                                         containerBeforeSnap, containerAfterSnap);
+        }
+        logged = auditLog_.recordSuccess(
+            Role::NVDH,
+            kOpAdvanceShipmentStatus,
+            cleanCorrelationId,
+            AuditActionKind::Update,
+            std::move(affectedObjects));
+    } catch (const std::exception& ex) {
+        logged = false;
+        postCommitError = ex.what();
+    } catch (...) {
+        logged = false;
+        postCommitError = "unknown post-commit exception";
     }
-
-    const bool logged = auditLog_.recordSuccess(
-        Role::NVDH,
-        kOpAdvanceShipmentStatus,
-        cleanCorrelationId,
-        AuditActionKind::Update,
-        std::move(affectedObjects));
     if (!logged) {
+        std::string message =
+            "Shipment status persisted in repository, but audit logging failed (EC-17)";
+        message += postCommitError.empty() ? "." : (": " + postCommitError);
         return BookingShipmentResult::failure(
             BookingShipmentStatus::AuditLogFailed,
             false,
             *cleanShipmentId,
             bookingCopy,
-            updatedShipment,
-            "Shipment status persisted in repository, but audit logging failed (EC-17).");
+            std::move(updatedShipment),
+            std::move(message));
     }
 
     return BookingShipmentResult::success(
@@ -1293,20 +1385,33 @@ BookingShipmentResult BookingShipmentService::cancelBookingAndShipment(
             syncFailureReason);
     }
 
-    const bool logged = auditLog_.recordSuccess(
-        Role::NVDH,
-        kOpCancelBookingShipment,
-        cleanCorrelationId,
-        AuditActionKind::Update,
-        std::move(affectedObjects));
+    bool logged = false;
+    std::string postCommitError;
+    try {
+        logged = auditLog_.recordSuccess(
+            Role::NVDH,
+            kOpCancelBookingShipment,
+            cleanCorrelationId,
+            AuditActionKind::Update,
+            std::move(affectedObjects));
+    } catch (const std::exception& ex) {
+        logged = false;
+        postCommitError = ex.what();
+    } catch (...) {
+        logged = false;
+        postCommitError = "unknown post-commit exception";
+    }
     if (!logged) {
+        std::string message =
+            "Booking and Shipment cancelled in repository, but audit logging failed (EC-17)";
+        message += postCommitError.empty() ? "." : (": " + postCommitError);
         return BookingShipmentResult::failure(
             BookingShipmentStatus::AuditLogFailed,
             false,
             *cleanBookingId,
-            updatedBooking,
-            updatedShipment,
-            "Booking and Shipment cancelled in repository, but audit logging failed (EC-17).");
+            std::move(updatedBooking),
+            std::move(updatedShipment),
+            std::move(message));
     }
 
     return BookingShipmentResult::success(
@@ -1457,24 +1562,38 @@ BookingShipmentResult BookingShipmentService::recordSurcharge(
             std::string("Failed to persist Shipment surcharge: ") + ex.what());
     }
 
-    if (undoService_ != nullptr) {
-        undoService_->registerCommand(Role::NVDH, std::move(undoCommand));
+    bool logged = false;
+    std::string postCommitError;
+    try {
+        if (undoService_ != nullptr) {
+            undoService_->registerCommand(Role::NVDH, std::move(undoCommand));
+        }
+        std::vector<AffectedObjectChange> affectedObjects;
+        affectedObjects.emplace_back("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentAfterSnap);
+        logged = auditLog_.recordSuccess(
+            Role::NVDH,
+            kOpRecordSurcharge,
+            cleanCorrelationId,
+            AuditActionKind::Update,
+            std::move(affectedObjects));
+    } catch (const std::exception& ex) {
+        logged = false;
+        postCommitError = ex.what();
+    } catch (...) {
+        logged = false;
+        postCommitError = "unknown post-commit exception";
     }
-
-    const bool logged = auditLog_.recordSuccess(
-        Role::NVDH,
-        kOpRecordSurcharge,
-        cleanCorrelationId,
-        AuditActionKind::Update,
-        {AffectedObjectChange("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentAfterSnap)});
     if (!logged) {
+        std::string message =
+            "Surcharge persisted in repository, but audit logging failed (EC-17)";
+        message += postCommitError.empty() ? "." : (": " + postCommitError);
         return BookingShipmentResult::failure(
             BookingShipmentStatus::AuditLogFailed,
             false,
             *cleanShipmentId,
             bookingCopy,
-            updatedShipment,
-            "Surcharge persisted in repository, but audit logging failed (EC-17).");
+            std::move(updatedShipment),
+            std::move(message));
     }
 
     return BookingShipmentResult::success(
@@ -1605,12 +1724,17 @@ BookingListResult BookingShipmentService::listBookings(
     const std::optional<Role> parsedRole = parseRole(rawRoleCode);
     if (!parsedRole.has_value()) {
         const std::string reason = "Invalid or missing role code.";
-        const bool logged = auditLog_.recordFailure(
-            rawRoleCode,
-            kOpListBookings,
-            cleanCorrelationId,
-            {AffectedObjectChange("Booking", "ALL", "", "")},
-            reason);
+        bool logged = false;
+        try {
+            logged = auditLog_.recordFailure(
+                rawRoleCode,
+                kOpListBookings,
+                cleanCorrelationId,
+                {AffectedObjectChange("Booking", "ALL", "", "")},
+                reason);
+        } catch (...) {
+            logged = false;
+        }
         return BookingListResult::failure(
             BookingShipmentStatus::Unauthorized,
             logged ? reason : reason + " (audit logging failed - EC-17)");
@@ -1640,12 +1764,17 @@ ShipmentListResult BookingShipmentService::listShipments(
     const std::optional<Role> parsedRole = parseRole(rawRoleCode);
     if (!parsedRole.has_value()) {
         const std::string reason = "Invalid or missing role code.";
-        const bool logged = auditLog_.recordFailure(
-            rawRoleCode,
-            kOpListShipments,
-            cleanCorrelationId,
-            {AffectedObjectChange("Shipment", "ALL", "", "")},
-            reason);
+        bool logged = false;
+        try {
+            logged = auditLog_.recordFailure(
+                rawRoleCode,
+                kOpListShipments,
+                cleanCorrelationId,
+                {AffectedObjectChange("Shipment", "ALL", "", "")},
+                reason);
+        } catch (...) {
+            logged = false;
+        }
         return ShipmentListResult::failure(
             BookingShipmentStatus::Unauthorized,
             logged ? reason : reason + " (audit logging failed - EC-17)");

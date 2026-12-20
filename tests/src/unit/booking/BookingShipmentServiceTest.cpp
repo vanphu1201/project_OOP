@@ -16,6 +16,7 @@
 #include "domain/customer/CustomerOperationStatus.h"
 #include "domain/documents/DebitNote.h"
 #include "domain/fees/Money.h"
+#include "domain/interfaces/IAuditLogger.h"
 #include "domain/interfaces/IDataRepository.h"
 #include "domain/transport/Container.h"
 #include "domain/transport/ShippingLine.h"
@@ -26,6 +27,7 @@
 
 #include <cstdlib>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -59,6 +61,7 @@ using logistics::DebitNote;
 using logistics::DebitNoteFeeItem;
 using logistics::FakeAuditLogger;
 using logistics::FakeClock;
+using logistics::IAuditLogger;
 using logistics::IClock;
 using logistics::IDataRepository;
 using logistics::Money;
@@ -102,6 +105,9 @@ class LocalBookingRepo final : public IDataRepository {
 public:
     void setFailOnCommit(bool shouldFail) noexcept { failOnCommit_ = shouldFail; }
     void setFailOnSaveShipment(bool shouldFail) noexcept { failOnSaveShipment_ = shouldFail; }
+    void setSimulateExistingOperationInTx(bool shouldSimulate) noexcept {
+        simulateExistingOperationInTx_ = shouldSimulate;
+    }
 
     void beginTransaction() override {
         if (inTransaction_) {
@@ -202,6 +208,9 @@ public:
         return findConstPtr(operations_, id);
     }
     bool existsCustomerOperation(const std::string& id) const override {
+        if (simulateExistingOperationInTx_ && inTransaction_) {
+            return true;
+        }
         return operations_.find(id) != operations_.end();
     }
     std::vector<const CustomerOperation*> getAllCustomerOperations() const override {
@@ -376,6 +385,7 @@ private:
     bool inTransaction_ = false;
     bool failOnCommit_ = false;
     bool failOnSaveShipment_ = false;
+    bool simulateExistingOperationInTx_ = false;
 
     std::unordered_map<std::string, std::unique_ptr<Customer>> customers_;
     std::unordered_map<std::string, std::unique_ptr<Booking>> bookings_;
@@ -960,22 +970,216 @@ void testTransactionScopeRollbackOnFailure() {
     repo.setFailOnCommit(false);
 
     // 7d. Đồng bộ CustomerOperationService thất bại bên trong transaction -> rollback Booking & Shipment.
-    // Chèn trước một Issued DebitNote cho mã sắp sinh tiếp theo (BKG-0002) để CustomerOperationService từ chối.
+    // Trước hết kiểm chứng P3-03: generateUniqueBookingShipmentId() bỏ qua BKG-0002 nếu đã có DebitNote trỏ tới BKG-0002.
     DebitNote draftDn("DN-DRAFT-2", "BKG-0002", clock.now(),
                       {DebitNoteFeeItem("FREIGHT", "Cuoc", Money(1000000))});
     repo.addDebitNote(std::make_unique<DebitNote>(
         draftDn.createIssuedSnapshot("DN-ISSUED-2", clock.now())));
 
+    const BookingShipmentResult skipDebitNoteId = service.createBookingAndShipment(
+        "NVDH", "CUST-01", "LINE-01", "ROUTE-01", cutOff, sampleCargoItems(), "CORR-SKIP-DN-ID");
+    check(skipDebitNoteId.succeeded() &&
+              skipDebitNoteId.bookingId() == std::optional<std::string>("BKG-0003"),
+          "P3-03: generateUniqueBookingShipmentId must skip IDs referenced by existing DebitNotes");
+
+    // Giả lập CustomerOperationService từ chối bên trong giao dịch -> rollback Booking & Shipment BKG-0004.
+    repo.setSimulateExistingOperationInTx(true);
     const BookingShipmentResult syncFailCreate = service.createBookingAndShipment(
         "NVDH", "CUST-01", "LINE-01", "ROUTE-01", cutOff, sampleCargoItems(), "CORR-SYNC-RB");
+    repo.setSimulateExistingOperationInTx(false);
     check(!syncFailCreate.succeeded() &&
               syncFailCreate.status() == BookingShipmentStatus::DataInconsistency,
           "CustomerOperation sync rejection must fail createBookingAndShipment");
     check(!repo.isInTransaction(), "Transaction must be rolled back on CustomerOperation sync failure");
-    check(!repo.existsBooking("BKG-0002") &&
-              !repo.existsShipment("BKG-0002") &&
-              !repo.existsCustomerOperation("BKG-0002"),
-          "Booking and Shipment BKG-0002 must be rolled back when CustomerOperation sync fails");
+    check(!repo.existsBooking("BKG-0004") &&
+              !repo.existsShipment("BKG-0004") &&
+              !repo.existsCustomerOperation("BKG-0004"),
+          "Booking and Shipment BKG-0004 must be rolled back when CustomerOperation sync fails");
+}
+
+// Stub IAuditLogger hỗ trợ ném std::runtime_error để kiểm thử bảo vệ ngoại lệ hậu commit (P1-14).
+class ThrowingAuditLogger final : public IAuditLogger {
+public:
+    void setThrowOnNextAppend(bool shouldThrow) noexcept { throwOnNextAppend_ = shouldThrow; }
+
+    bool append(const AuditLogEntry& entry) override {
+        if (throwOnNextAppend_) {
+            throwOnNextAppend_ = false;
+            throw std::runtime_error("Simulated audit logger I/O exception");
+        }
+        entries_.push_back(entry);
+        return true;
+    }
+
+    std::vector<AuditLogEntry> readAll() const override { return entries_; }
+
+    std::vector<AuditLogEntry> findByCorrelationId(
+        const std::string& correlationId) const override {
+        std::vector<AuditLogEntry> out;
+        for (const auto& e : entries_) {
+            if (e.correlationId() == correlationId) {
+                out.push_back(e);
+            }
+        }
+        return out;
+    }
+
+    std::vector<AuditLogEntry> findByObjectId(const std::string& objectId) const override {
+        std::vector<AuditLogEntry> out;
+        for (const auto& e : entries_) {
+            for (const auto& obj : e.affectedObjects()) {
+                if (obj.objectId() == objectId) {
+                    out.push_back(e);
+                    break;
+                }
+            }
+        }
+        return out;
+    }
+
+private:
+    bool throwOnNextAppend_ = false;
+    std::vector<AuditLogEntry> entries_;
+};
+
+// 8. P1-14: Bảo vệ ngoại lệ hậu scope.commit() trên toàn bộ thao tác ghi của BookingShipmentService.
+void testPostCommitAuditExceptionHandling() {
+    LocalBookingRepo repo;
+    seedBaseMasterData(repo);
+
+    FakeClock clock(DateTime(2026, 12, 20, 8, 0, 0));
+    ThrowingAuditLogger logger;
+    AuditLog auditLog(clock, logger);
+    CustomerOperationService opService(repo, auditLog);
+    UndoService undoService(repo, auditLog);
+    BookingShipmentService service(repo, clock, auditLog, &opService, &undoService);
+
+    const DateTime cutOff(2026, 12, 25, 17, 0, 0);
+
+    // 8a. createBookingAndShipment: append() ném std::runtime_error sau commit().
+    logger.setThrowOnNextAppend(true);
+    const BookingShipmentResult createRes = service.createBookingAndShipment(
+        "NVDH", "CUST-01", "LINE-01", "ROUTE-01", cutOff, sampleCargoItems(), "CORR-POST-CREATE");
+    check(!createRes.succeeded() &&
+              createRes.status() == BookingShipmentStatus::AuditLogFailed &&
+              !createRes.auditLogged() &&
+              createRes.bookingId() == std::optional<std::string>("BKG-0001"),
+          "P1-14: createBookingAndShipment catches post-commit audit exception and returns AuditLogFailed");
+    check(repo.existsBooking("BKG-0001") &&
+              repo.existsShipment("BKG-0001") &&
+              repo.existsCustomerOperation("BKG-0001"),
+          "P1-14: createBookingAndShipment data remains committed in repository");
+
+    // 8b. assignContainer: append() ném std::runtime_error sau commit().
+    logger.setThrowOnNextAppend(true);
+    const BookingShipmentResult assignRes =
+        service.assignContainer("NVDH", "BKG-0001", "CONT-01", "CORR-POST-ASSIGN");
+    check(!assignRes.succeeded() &&
+              assignRes.status() == BookingShipmentStatus::AuditLogFailed &&
+              !assignRes.auditLogged(),
+          "P1-14: assignContainer catches post-commit audit exception and returns AuditLogFailed");
+    check(repo.findShipmentById("BKG-0001")->getContainerId() ==
+                  std::optional<std::string>("CONT-01") &&
+              repo.findContainerById("CONT-01")->isInUse(),
+          "P1-14: assignContainer data remains committed in repository");
+
+    // 8c. recordSurcharge: append() ném std::runtime_error sau commit().
+    logger.setThrowOnNextAppend(true);
+    const BookingShipmentResult surRes = service.recordSurcharge(
+        "NVDH", "BKG-0001", SurchargeType::THC, Money(500000), std::nullopt, "CORR-POST-SUR");
+    check(!surRes.succeeded() &&
+              surRes.status() == BookingShipmentStatus::AuditLogFailed &&
+              !surRes.auditLogged(),
+          "P1-14: recordSurcharge catches post-commit audit exception and returns AuditLogFailed");
+    check(repo.findShipmentById("BKG-0001")->getSurcharges().size() == 1,
+          "P1-14: recordSurcharge data remains committed in repository");
+
+    // 8d. advanceShipmentStatus: append() ném std::runtime_error sau commit().
+    clock.advanceHours(2);
+    logger.setThrowOnNextAppend(true);
+    const BookingShipmentResult advRes = service.advanceShipmentStatus(
+        "NVDH", "BKG-0001", ShipmentStatus::InTransit, "CORR-POST-ADV");
+    check(!advRes.succeeded() &&
+              advRes.status() == BookingShipmentStatus::AuditLogFailed &&
+              !advRes.auditLogged(),
+          "P1-14: advanceShipmentStatus catches post-commit audit exception and returns AuditLogFailed");
+    check(repo.findShipmentById("BKG-0001")->getStatus() == ShipmentStatus::InTransit,
+          "P1-14: advanceShipmentStatus data remains committed in repository");
+
+    // 8e. cancelBookingAndShipment: tạo BKG-0002 rồi ép append() ném std::runtime_error sau commit().
+    const BookingShipmentResult created2 = service.createBookingAndShipment(
+        "NVDH", "CUST-01", "LINE-01", "ROUTE-01", cutOff, sampleCargoItems(), "CORR-SETUP-CANCEL");
+    check(created2.succeeded() && created2.bookingId() == std::optional<std::string>("BKG-0002"),
+          "P1-14 setup: BKG-0002 created");
+    logger.setThrowOnNextAppend(true);
+    const BookingShipmentResult cancelRes = service.cancelBookingAndShipment(
+        "NVDH", "BKG-0002", Money(300000), "CORR-POST-CANCEL");
+    check(!cancelRes.succeeded() &&
+              cancelRes.status() == BookingShipmentStatus::AuditLogFailed &&
+              !cancelRes.auditLogged(),
+          "P1-14: cancelBookingAndShipment catches post-commit audit exception and returns AuditLogFailed");
+    check(repo.findBookingById("BKG-0002")->getStatus() == BookingStatus::Cancelled &&
+              repo.findShipmentById("BKG-0002")->getStatus() == ShipmentStatus::Cancelled &&
+              repo.findCustomerOperationById("BKG-0002")->getStatus() ==
+                  CustomerOperationStatus::CancelledPendingDebitNote,
+          "P1-14: cancelBookingAndShipment data remains committed in repository");
+}
+
+// 9. P1-14: Chặn tràn tổng giá trị CargoItem (> INT64_MAX) sạch sẽ + ghi AuditLog từ chối.
+void testCargoTotalOverflowRejectedCleanly() {
+    LocalBookingRepo repo;
+    seedBaseMasterData(repo);
+
+    FakeClock clock(DateTime(2026, 12, 20, 8, 0, 0));
+    FakeAuditLogger logger;
+    AuditLog auditLog(clock, logger);
+    CustomerOperationService opService(repo, auditLog);
+    BookingShipmentService service(repo, clock, auditLog, &opService);
+
+    const DateTime cutOff(2026, 12, 25, 17, 0, 0);
+    const std::int64_t kMax = std::numeric_limits<std::int64_t>::max();
+
+    const std::vector<CargoItem> overflowItems = {
+        CargoItem("Hang A", Money(kMax)),
+        CargoItem("Hang B", Money(1))
+    };
+
+    const BookingShipmentResult res = service.createBookingAndShipment(
+        "NVDH", "CUST-01", "LINE-01", "ROUTE-01", cutOff, overflowItems, "CORR-CARGO-OVF");
+    check(!res.succeeded() &&
+              res.status() == BookingShipmentStatus::InvalidInput &&
+              res.auditLogged(),
+          "P1-14: cargo total overflow must return InvalidInput cleanly with auditLogged");
+    check(repo.getAllBookings().empty() &&
+              repo.getAllShipments().empty() &&
+              repo.getAllCustomerOperations().empty(),
+          "P1-14: cargo total overflow must not modify repository");
+    const auto ovfLogs = logger.findByCorrelationId("CORR-CARGO-OVF");
+    check(ovfLogs.size() == 1 && !ovfLogs[0].succeeded() &&
+              ovfLogs[0].actionKind() == AuditActionKind::Reject,
+          "P1-14: cargo total overflow must record rejection entry in AuditLog");
+
+    // Kiểm tra thêm ca tràn từ 3 phần tử cộng dồn.
+    const std::vector<CargoItem> overflowThree = {
+        CargoItem("Hang 1", Money(kMax / 2)),
+        CargoItem("Hang 2", Money(kMax / 2)),
+        CargoItem("Hang 3", Money(2))
+    };
+    const BookingShipmentResult res3 = service.createBookingAndShipment(
+        "NVDH", "CUST-01", "LINE-01", "ROUTE-01", cutOff, overflowThree, "CORR-CARGO-OVF-3");
+    check(!res3.succeeded() && res3.status() == BookingShipmentStatus::InvalidInput,
+          "P1-14: 3-item cargo total overflow must also be rejected cleanly");
+    check(repo.getAllBookings().empty(), "P1-14: repository remains empty after 3-item overflow");
+
+    // Kiểm tra snapshotBooking an toàn khi hủy Booking cũ đã tồn tại sẵn trong repo có tổng tràn.
+    repo.saveBooking(Booking("BKG-LEGACY-OVF", "CUST-01", "LINE-01", "ROUTE-01",
+                             clock.now(), cutOff, overflowItems));
+    repo.saveShipment(Shipment("BKG-LEGACY-OVF", "LINE-01", "ROUTE-01", clock.now()));
+    repo.saveCustomerOperation(CustomerOperation("CUST-01", "BKG-LEGACY-OVF"));
+    const BookingShipmentResult cancelLegacy = service.cancelBookingAndShipment(
+        "NVDH", "BKG-LEGACY-OVF", Money(100000), "CORR-CANCEL-LEGACY-OVF");
+    check(cancelLegacy.succeeded(),
+          "P1-14: cancelBookingAndShipment must not crash in snapshotBooking on legacy overflowing Booking");
 }
 
 } // namespace
@@ -988,6 +1192,8 @@ int main() {
     testCancelBookingAndShipment();
     testRecordSurchargeSsotAndUndo();
     testTransactionScopeRollbackOnFailure();
+    testPostCommitAuditExceptionHandling();
+    testCargoTotalOverflowRejectedCleanly();
 
     if (gFailures > 0) {
         std::cerr << "BookingShipmentServiceTest FAILED with " << gFailures << " failure(s).\n";

@@ -4,6 +4,7 @@
 #include "domain/audit/AuditLogEntry.h"
 #include "domain/common/DateTime.h"
 #include "domain/customer/Customer.h"
+#include "domain/interfaces/IAuditLogger.h"
 #include "domain/interfaces/IDataRepository.h"
 #include "fakes/FakeAuditLogger.h"
 #include "fakes/FakeClock.h"
@@ -36,6 +37,7 @@ using logistics::DateTime;
 using logistics::DebitNote;
 using logistics::FakeAuditLogger;
 using logistics::FakeClock;
+using logistics::IAuditLogger;
 using logistics::IDataRepository;
 using logistics::Shipment;
 using logistics::ShippingLine;
@@ -426,6 +428,83 @@ void testTransactionRollbackAndAuditFailureEc17() {
           "update audit log failure returns AuditLogFailed (EC-17)");
 }
 
+// Stub IAuditLogger hỗ trợ ném std::runtime_error để kiểm thử bảo vệ ngoại lệ hậu commit (P1-14).
+class ThrowingProfileAuditLogger final : public IAuditLogger {
+public:
+    void setThrowOnNextAppend(bool shouldThrow) noexcept { throwOnNextAppend_ = shouldThrow; }
+
+    bool append(const AuditLogEntry& entry) override {
+        if (throwOnNextAppend_) {
+            throwOnNextAppend_ = false;
+            throw std::runtime_error("Simulated audit logger exception");
+        }
+        entries_.push_back(entry);
+        return true;
+    }
+
+    std::vector<AuditLogEntry> readAll() const override { return entries_; }
+
+    std::vector<AuditLogEntry> findByCorrelationId(
+        const std::string& correlationId) const override {
+        std::vector<AuditLogEntry> out;
+        for (const auto& e : entries_) {
+            if (e.correlationId() == correlationId) {
+                out.push_back(e);
+            }
+        }
+        return out;
+    }
+
+    std::vector<AuditLogEntry> findByObjectId(const std::string& objectId) const override {
+        std::vector<AuditLogEntry> out;
+        for (const auto& e : entries_) {
+            for (const auto& obj : e.affectedObjects()) {
+                if (obj.objectId() == objectId) {
+                    out.push_back(e);
+                    break;
+                }
+            }
+        }
+        return out;
+    }
+
+private:
+    bool throwOnNextAppend_ = false;
+    std::vector<AuditLogEntry> entries_;
+};
+
+void testPostCommitAuditExceptionHandling() {
+    LocalCustomerRepo repo;
+    FakeClock clock(DateTime(2026, 12, 20, 9, 45, 0));
+    ThrowingProfileAuditLogger logger;
+    AuditLog auditLog(clock, logger);
+    CustomerProfileService service(repo, auditLog);
+
+    // createCustomer: append() ném std::runtime_error sau commit() -> trả AuditLogFailed, dữ liệu vẫn đã commit.
+    logger.setThrowOnNextAppend(true);
+    CustomerProfileResult createRes = service.createCustomer(
+        "NVDH", "CUST-EX1", "Nguyen Post Commit", "0912345678", "CORR-EX-CREATE");
+    check(!createRes.succeeded() &&
+              createRes.status() == CustomerProfileStatus::AuditLogFailed &&
+              !createRes.auditLogged(),
+          "P1-14: createCustomer catches post-commit audit exception and returns AuditLogFailed");
+    check(repo.existsCustomer("CUST-EX1") &&
+              repo.findCustomerById("CUST-EX1")->getFullName() == "Nguyen Post Commit",
+          "P1-14: createCustomer data remains committed in repository");
+
+    // updateCustomer: append() ném std::runtime_error sau commit() -> trả AuditLogFailed, dữ liệu mới vẫn đã commit.
+    logger.setThrowOnNextAppend(true);
+    CustomerProfileResult updateRes = service.updateCustomer(
+        "NVDH", "CUST-EX1", std::string("Nguyen Updated"), std::string("0987654321"), "CORR-EX-UPDATE");
+    check(!updateRes.succeeded() &&
+              updateRes.status() == CustomerProfileStatus::AuditLogFailed &&
+              !updateRes.auditLogged(),
+          "P1-14: updateCustomer catches post-commit audit exception and returns AuditLogFailed");
+    check(repo.findCustomerById("CUST-EX1")->getFullName() == "Nguyen Updated" &&
+              repo.findCustomerById("CUST-EX1")->getPhoneNumber() == "0987654321",
+          "P1-14: updateCustomer data remains committed in repository");
+}
+
 } // namespace
 
 int main() {
@@ -433,6 +512,7 @@ int main() {
     testAuthorizationAndAuditLog();
     testValidationDuplicateAndAtomicUpdate();
     testTransactionRollbackAndAuditFailureEc17();
+    testPostCommitAuditExceptionHandling();
 
     if (g_failedChecks != 0) {
         std::cerr << "CustomerProfileServiceTest failed with " << g_failedChecks
