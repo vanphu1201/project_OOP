@@ -1,0 +1,9 @@
+containerId,status
+IMP-M001,Available
+CNT001,Available
+IMP-M002,InUse
+IMP-M003,Broken
+,Available
+IMP-M004,Available
+IMP-M004,Available
+IMP-M005,OutOfService

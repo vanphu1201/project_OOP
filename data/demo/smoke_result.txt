@@ -1,0 +1,579 @@
+Dang bien dich demo rieng (khong sua repo)...
+=== HE THONG QUAN LY LOGISTICS FCL ===
+Chon che do khoi dong:
+1. Che do Thuc thi (SystemClock, data/runtime)
+2. Che do Demo / Mo phong (SimulatedClock, data/demo)
+0. Thoat
+Chon: Nhap moc thoi gian khoi dau (Enter de dung mac dinh 2026-12-20 08:00:00): SEED OK: Customers=8 Lines=3 Routes=4 Containers=14 Tariffs=5 Bookings=12 Shipments=12 CustomerOperations=12 DebitNotes=3
+
+=== MENU CHINH - LOGISTICS FCL ===
+Vai tro hien tai: NVDH
+Che do dong ho  : Demo (SimulatedClock)
+Thoi gian       : 2026-12-20 08:00:00
+Thu muc du lieu : data/demo
+1. Khach hang (CustomerMenu)
+2. Booking & Shipment (BookingMenu)
+3. Van tai & Container (TransportMenu)
+4. Chung tu & Canh bao DEM/DET (DocumentsMenu)
+5. Xem bieu phi (TariffMenu)
+6. Nhap du lieu CSV (ImportMenu)
+7. Hoan tac, Nhat ky & Dong ho (UndoAuditMenu)
+8. Doi vai tro hien tai (NVDH / NVCT / ma tuy y)
+0. Luu du lieu & Thoat
+Chon: Hang: LINE02, tuyen: ROUTE03
+Don gia cuoc/km: 2600
+DEM: 3 ngay mien phi
+1-2: 100000/ngay
+3-5: 150000/ngay
+6-vo han: 200000/ngay
+DET: 4 ngay mien phi
+1-2: 80000/ngay
+3-5: 120000/ngay
+6-vo han: 180000/ngay
+Hang: LINE02, tuyen: ROUTE02
+Don gia cuoc/km: 2300
+DEM: 5 ngay mien phi
+1-2: 100000/ngay
+3-5: 150000/ngay
+6-vo han: 200000/ngay
+DET: 7 ngay mien phi
+1-2: 80000/ngay
+3-5: 120000/ngay
+6-vo han: 180000/ngay
+Hang: LINE03, tuyen: ROUTE04
+Don gia cuoc/km: 2900
+DEM: thieu cau hinh ngay mien phi
+DET: 0 ngay mien phi
+1-2: 80000/ngay
+3-5: 120000/ngay
+6-vo han: 180000/ngay
+Hang: LINE01, tuyen: ROUTE02
+Don gia cuoc/km: 2100
+DEM: 3 ngay mien phi
+1-2: 100000/ngay
+3-5: 150000/ngay
+6-vo han: 200000/ngay
+DET: 4 ngay mien phi
+1-2: 80000/ngay
+3-5: 120000/ngay
+6-vo han: 180000/ngay
+Hang: LINE01, tuyen: ROUTE01
+Don gia cuoc/km: 2000
+DEM: 2 ngay mien phi
+1-2: 100000/ngay
+3-5: 150000/ngay
+6-vo han: 200000/ngay
+DET: 3 ngay mien phi
+1-2: 80000/ngay
+3-5: 120000/ngay
+6-vo han: 180000/ngay
+
+=== MENU CHINH - LOGISTICS FCL ===
+Vai tro hien tai: NVDH
+Che do dong ho  : Demo (SimulatedClock)
+Thoi gian       : 2026-12-20 08:00:00
+Thu muc du lieu : data/demo
+1. Khach hang (CustomerMenu)
+2. Booking & Shipment (BookingMenu)
+3. Van tai & Container (TransportMenu)
+4. Chung tu & Canh bao DEM/DET (DocumentsMenu)
+5. Xem bieu phi (TariffMenu)
+6. Nhap du lieu CSV (ImportMenu)
+7. Hoan tac, Nhat ky & Dong ho (UndoAuditMenu)
+8. Doi vai tro hien tai (NVDH / NVCT / ma tuy y)
+0. Luu du lieu & Thoat
+Chon: 
+=== YCTC4 & YC4: CHUNG TU DEBIT NOTE & CANH BAO DEM/DET ===
+Vai tro hien tai: NVDH
+1. Quet canh bao DEM/DET (YC4 - NVDH)
+2. Lap Debit Note nhap (NVCT)
+3. Them phieu dieu chinh (AdjustmentNote) vao Debit Note nhap (NVCT)
+4. Phat hanh Debit Note bat bien (NVCT)
+5. Tra cuu Debit Note theo ma chung tu
+6. Tra cuu Debit Note theo ma lo hang (Shipment)
+0. Quay lai
+Chon chuc nang: Nhap nguong canh bao (so ngay, Enter de dung mac dinh 3): 
+--- BAO CAO CANH BAO DEM/DET ---
+Thoi diem quet   : 2026-12-20 08:00:00
+Ket qua          : THANH CONG
+Nguong canh bao  : 3 ngay
+Tong lo cap cang : 4
+So lo qua han    : 1
+So lo sap het han: 1
+Thieu bieu phi   : 1
+Thong bao        : DEM/DET alert scan completed.
+
+Danh sach canh bao (2):
+  1. [OVERDUE] Shipment=BKG-0004 | Booking=BKG-0004 | Customer=KH04 | Container=CNT003 | Line=LINE01 | Route=ROUTE01
+     Cap cang: 2026-12-15 08:00:00
+     DEM     : han=2026-12-17 08:00:00 | OVERDUE (Đã quá hạn), qua han 3 ngay
+     DET     : han=2026-12-18 08:00:00 | OVERDUE (Đã quá hạn), qua han 2 ngay
+  2. [EXPIRING_SOON] Shipment=BKG-0005 | Booking=BKG-0005 | Customer=KH05 | Container=CNT004 | Line=LINE01 | Route=ROUTE01
+     Cap cang: 2026-12-19 08:00:00
+     DEM     : han=2026-12-21 08:00:00 | EXPIRING_SOON (Sắp hết hạn), con lai 1 ngay
+     DET     : han=2026-12-22 08:00:00 | EXPIRING_SOON (Sắp hết hạn), con lai 2 ngay
+
+Lo hang thieu cau hinh bieu phi (1):
+  1. Shipment=BKG-0006 | Booking=BKG-0006 | Customer=KH06 | Container=CNT005 | Line=LINE03 | Route=ROUTE04 | Cap cang=2026-12-18 08:00:00
+     Chi tiet: Missing DEM tariff configuration
+
+=== YCTC4 & YC4: CHUNG TU DEBIT NOTE & CANH BAO DEM/DET ===
+Vai tro hien tai: NVDH
+1. Quet canh bao DEM/DET (YC4 - NVDH)
+2. Lap Debit Note nhap (NVCT)
+3. Them phieu dieu chinh (AdjustmentNote) vao Debit Note nhap (NVCT)
+4. Phat hanh Debit Note bat bien (NVCT)
+5. Tra cuu Debit Note theo ma chung tu
+6. Tra cuu Debit Note theo ma lo hang (Shipment)
+0. Quay lai
+Chon chuc nang: Nhap ma Debit Note can tra cuu: 
+--- CHI TIET DEBIT NOTE ---
+Ma chung tu      : DRAFT008
+Ma lo hang       : BKG-0008
+Trang thai       : DRAFT (Chưa phát hành)
+Thoi diem lap    : 2026-12-18 08:00:00
+Khoan phi goc (4):
+  - [FREIGHT] Freight Fee: 1800000 VND
+  - [DEM] Demurrage Fee: 200000 VND
+  - [DET] Detention Fee: 80000 VND
+  - [SURCHARGE_SealFee] Surcharge SealFee: 50000 VND
+Tong goc         : 2130000 VND
+Phieu dieu chinh (1):
+  - [ADJ008] fee=FREIGHT | delta=-100000 VND | ly do=Giam cuoc theo thoa thuan | luc=2026-12-19 08:00:00
+Tong sau dieu ch : 2030000 VND
+
+=== YCTC4 & YC4: CHUNG TU DEBIT NOTE & CANH BAO DEM/DET ===
+Vai tro hien tai: NVDH
+1. Quet canh bao DEM/DET (YC4 - NVDH)
+2. Lap Debit Note nhap (NVCT)
+3. Them phieu dieu chinh (AdjustmentNote) vao Debit Note nhap (NVCT)
+4. Phat hanh Debit Note bat bien (NVCT)
+5. Tra cuu Debit Note theo ma chung tu
+6. Tra cuu Debit Note theo ma lo hang (Shipment)
+0. Quay lai
+Chon chuc nang: Da thoat menu chung tu.
+
+=== MENU CHINH - LOGISTICS FCL ===
+Vai tro hien tai: NVDH
+Che do dong ho  : Demo (SimulatedClock)
+Thoi gian       : 2026-12-20 08:00:00
+Thu muc du lieu : data/demo
+1. Khach hang (CustomerMenu)
+2. Booking & Shipment (BookingMenu)
+3. Van tai & Container (TransportMenu)
+4. Chung tu & Canh bao DEM/DET (DocumentsMenu)
+5. Xem bieu phi (TariffMenu)
+6. Nhap du lieu CSV (ImportMenu)
+7. Hoan tac, Nhat ky & Dong ho (UndoAuditMenu)
+8. Doi vai tro hien tai (NVDH / NVCT / ma tuy y)
+0. Luu du lieu & Thoat
+Chon: 1. Container
+2. Booking
+Lua chon: Duong dan CSV: Cho xac nhan
+Doc: 4, hop le: 4, loi: 0, da nhap: 0
+Dong 2: IMP-C001 - hop le
+Dong 3: IMP-C002 - hop le
+Dong 4: IMP-C003 - hop le
+Dong 5: IMP-C004 - hop le
+Nhap y de xac nhan: Ket thuc nhap
+Doc: 4, hop le: 4, loi: 0, da nhap: 4
+Dong 2: IMP-C001 - da nhap
+Dong 3: IMP-C002 - da nhap
+Dong 4: IMP-C003 - da nhap
+Dong 5: IMP-C004 - da nhap
+
+=== MENU CHINH - LOGISTICS FCL ===
+Vai tro hien tai: NVDH
+Che do dong ho  : Demo (SimulatedClock)
+Thoi gian       : 2026-12-20 08:00:00
+Thu muc du lieu : data/demo
+1. Khach hang (CustomerMenu)
+2. Booking & Shipment (BookingMenu)
+3. Van tai & Container (TransportMenu)
+4. Chung tu & Canh bao DEM/DET (DocumentsMenu)
+5. Xem bieu phi (TariffMenu)
+6. Nhap du lieu CSV (ImportMenu)
+7. Hoan tac, Nhat ky & Dong ho (UndoAuditMenu)
+8. Doi vai tro hien tai (NVDH / NVCT / ma tuy y)
+0. Luu du lieu & Thoat
+Chon: 1. Container
+2. Booking
+Lua chon: Duong dan CSV: Cho xac nhan
+Doc: 3, hop le: 3, loi: 0, da nhap: 0
+Dong 2: REQ001 - hop le
+Dong 3: REQ002 - hop le
+Dong 4: REQ003 - hop le
+Nhap y de xac nhan: Ket thuc nhap
+Doc: 3, hop le: 3, loi: 0, da nhap: 3
+Dong 2: BKG-0013 - da nhap
+Dong 3: BKG-0014 - da nhap
+Dong 4: BKG-0015 - da nhap
+
+=== MENU CHINH - LOGISTICS FCL ===
+Vai tro hien tai: NVDH
+Che do dong ho  : Demo (SimulatedClock)
+Thoi gian       : 2026-12-20 08:00:00
+Thu muc du lieu : data/demo
+1. Khach hang (CustomerMenu)
+2. Booking & Shipment (BookingMenu)
+3. Van tai & Container (TransportMenu)
+4. Chung tu & Canh bao DEM/DET (DocumentsMenu)
+5. Xem bieu phi (TariffMenu)
+6. Nhap du lieu CSV (ImportMenu)
+7. Hoan tac, Nhat ky & Dong ho (UndoAuditMenu)
+8. Doi vai tro hien tai (NVDH / NVCT / ma tuy y)
+0. Luu du lieu & Thoat
+Chon: 
+=== YCTC1: DIEU PHOI BOOKING & SHIPMENT ===
+Vai tro hien tai: NVDH
+1. Tao moi Booking & Shipment
+2. Gan vo container cho Shipment
+3. Chuyen trang thai van hanh Shipment
+4. Huy Booking & Shipment
+5. Ghi nhan phu phi phat sinh
+6. Tra cuu cap Booking & Shipment theo ma
+7. Liet ke toan bo Booking
+8. Liet ke toan bo Shipment
+0. Quay lai
+Chon: Nhap ma Booking/Shipment can tra cuu: Nhap correlationId (de trong = FIND_BOOKING_SHIPMENT): THANH CONG [Succeeded]: Booking and Shipment found.
+  [Booking] ID=BKG-0013 | Customer=KH01 | Line=LINE01 | Route=ROUTE01 | Status=Issued | BookingDate=2026-12-20 08:00:00 | CutOff=2027-01-10 12:00:00 | TotalCargo=7000000
+      * Hang hoa: Gao | Gia tri: 5000000
+      * Hang hoa: Ca phe | Gia tri: 2000000
+  [Shipment] ID=BKG-0013 | Line=LINE01 | Route=ROUTE01 | Status=BookingIssued | Container=(chua gan) | CreatedAt=2026-12-20 08:00:00
+
+=== YCTC1: DIEU PHOI BOOKING & SHIPMENT ===
+Vai tro hien tai: NVDH
+1. Tao moi Booking & Shipment
+2. Gan vo container cho Shipment
+3. Chuyen trang thai van hanh Shipment
+4. Huy Booking & Shipment
+5. Ghi nhan phu phi phat sinh
+6. Tra cuu cap Booking & Shipment theo ma
+7. Liet ke toan bo Booking
+8. Liet ke toan bo Shipment
+0. Quay lai
+Chon: 
+=== MENU CHINH - LOGISTICS FCL ===
+Vai tro hien tai: NVDH
+Che do dong ho  : Demo (SimulatedClock)
+Thoi gian       : 2026-12-20 08:00:00
+Thu muc du lieu : data/demo
+1. Khach hang (CustomerMenu)
+2. Booking & Shipment (BookingMenu)
+3. Van tai & Container (TransportMenu)
+4. Chung tu & Canh bao DEM/DET (DocumentsMenu)
+5. Xem bieu phi (TariffMenu)
+6. Nhap du lieu CSV (ImportMenu)
+7. Hoan tac, Nhat ky & Dong ho (UndoAuditMenu)
+8. Doi vai tro hien tai (NVDH / NVCT / ma tuy y)
+0. Luu du lieu & Thoat
+Chon: 
+YCTC3: VAN TAI, CONTAINER & CANH BAO (Vai tro: NVDH)
+1. Dang ky hang van chuyen (NVDH)
+2. Dang ky tuyen van chuyen (NVDH)
+3. Dang ky vo container (NVDH)
+4. Phan bo container cho lo hang (NVDH)
+5. Thu hoi container (NVDH)
+6. Them ban ghi tien do & xem bao cao cham lich (NVDH/NVCT)
+0. Thoat
+Chon: Ma lo hang (shipment): Ma container: Ma tuyen: Thoi gian du kien (gio): Thoi gian thuc te/da troi qua (gio): Tong: 1 | Tre: 1 | Tre toi da (gio): 10 | Trung binh tre (gio): 10
+ - BKG-0003: tre=10h (Tre trung binh)
+
+YCTC3: VAN TAI, CONTAINER & CANH BAO (Vai tro: NVDH)
+1. Dang ky hang van chuyen (NVDH)
+2. Dang ky tuyen van chuyen (NVDH)
+3. Dang ky vo container (NVDH)
+4. Phan bo container cho lo hang (NVDH)
+5. Thu hoi container (NVDH)
+6. Them ban ghi tien do & xem bao cao cham lich (NVDH/NVCT)
+0. Thoat
+Chon: 
+=== MENU CHINH - LOGISTICS FCL ===
+Vai tro hien tai: NVDH
+Che do dong ho  : Demo (SimulatedClock)
+Thoi gian       : 2026-12-20 08:00:00
+Thu muc du lieu : data/demo
+1. Khach hang (CustomerMenu)
+2. Booking & Shipment (BookingMenu)
+3. Van tai & Container (TransportMenu)
+4. Chung tu & Canh bao DEM/DET (DocumentsMenu)
+5. Xem bieu phi (TariffMenu)
+6. Nhap du lieu CSV (ImportMenu)
+7. Hoan tac, Nhat ky & Dong ho (UndoAuditMenu)
+8. Doi vai tro hien tai (NVDH / NVCT / ma tuy y)
+0. Luu du lieu & Thoat
+Chon: 1. Container
+2. Booking
+Lua chon: Duong dan CSV: Cho xac nhan
+Doc: 8, hop le: 2, loi: 6, da nhap: 0
+Dong 2: IMP-M001 - hop le
+Dong 3: CNT001 - loi
+Dong 4: IMP-M002 - loi
+Dong 5: IMP-M003 - loi
+Dong 6:  - loi
+Dong 7: IMP-M004 - loi
+Dong 8: IMP-M004 - loi
+Dong 9: IMP-M005 - hop le
+Dong 3 [containerId]: Ma da ton tai
+Dong 4 [status]: Khong duoc nhap Container dang khai thac hoac trang thai sai
+Dong 5 [status]: Khong duoc nhap Container dang khai thac hoac trang thai sai
+Dong 6 [containerId]: Ma thieu hoac sai dinh dang
+Dong 7 [containerId]: Ma trung trong tap tin
+Dong 8 [containerId]: Ma trung trong tap tin
+Nhap y de xac nhan: Da huy nhap
+Doc: 8, hop le: 2, loi: 6, da nhap: 0
+Dong 2: IMP-M001 - hop le
+Dong 3: CNT001 - loi
+Dong 4: IMP-M002 - loi
+Dong 5: IMP-M003 - loi
+Dong 6:  - loi
+Dong 7: IMP-M004 - loi
+Dong 8: IMP-M004 - loi
+Dong 9: IMP-M005 - hop le
+Dong 3 [containerId]: Ma da ton tai
+Dong 4 [status]: Khong duoc nhap Container dang khai thac hoac trang thai sai
+Dong 5 [status]: Khong duoc nhap Container dang khai thac hoac trang thai sai
+Dong 6 [containerId]: Ma thieu hoac sai dinh dang
+Dong 7 [containerId]: Ma trung trong tap tin
+Dong 8 [containerId]: Ma trung trong tap tin
+
+=== MENU CHINH - LOGISTICS FCL ===
+Vai tro hien tai: NVDH
+Che do dong ho  : Demo (SimulatedClock)
+Thoi gian       : 2026-12-20 08:00:00
+Thu muc du lieu : data/demo
+1. Khach hang (CustomerMenu)
+2. Booking & Shipment (BookingMenu)
+3. Van tai & Container (TransportMenu)
+4. Chung tu & Canh bao DEM/DET (DocumentsMenu)
+5. Xem bieu phi (TariffMenu)
+6. Nhap du lieu CSV (ImportMenu)
+7. Hoan tac, Nhat ky & Dong ho (UndoAuditMenu)
+8. Doi vai tro hien tai (NVDH / NVCT / ma tuy y)
+0. Luu du lieu & Thoat
+Chon: 1. Container
+2. Booking
+Lua chon: Duong dan CSV: Cho xac nhan
+Doc: 8, hop le: 1, loi: 7, da nhap: 0
+Dong 2: MREQ01 - hop le
+Dong 3: MREQ02 - loi
+Dong 4: MREQ03 - loi
+Dong 5: MREQ04 - loi
+Dong 6: MREQ05 - loi
+Dong 7: MREQ06 - loi
+Dong 8: MREQ07 - loi
+Dong 9: MREQ07 - loi
+Dong 3 [customerId]: Khach hang khong ton tai
+Dong 4 [shippingLineId]: Hang tau khong khai thac tuyen
+Dong 5 [cutOffTime]: DateTime day out of range for given month/year
+Dong 6 [cargoItems]: Gia tri tien am
+Dong 7 [cutOffTime]: Cat mang phai sau thoi diem cap Booking
+Dong 8 [requestId]: Ma trung trong tap tin
+Dong 9 [requestId]: Ma trung trong tap tin
+Nhap y de xac nhan: Da huy nhap
+Doc: 8, hop le: 1, loi: 7, da nhap: 0
+Dong 2: MREQ01 - hop le
+Dong 3: MREQ02 - loi
+Dong 4: MREQ03 - loi
+Dong 5: MREQ04 - loi
+Dong 6: MREQ05 - loi
+Dong 7: MREQ06 - loi
+Dong 8: MREQ07 - loi
+Dong 9: MREQ07 - loi
+Dong 3 [customerId]: Khach hang khong ton tai
+Dong 4 [shippingLineId]: Hang tau khong khai thac tuyen
+Dong 5 [cutOffTime]: DateTime day out of range for given month/year
+Dong 6 [cargoItems]: Gia tri tien am
+Dong 7 [cutOffTime]: Cat mang phai sau thoi diem cap Booking
+Dong 8 [requestId]: Ma trung trong tap tin
+Dong 9 [requestId]: Ma trung trong tap tin
+
+=== MENU CHINH - LOGISTICS FCL ===
+Vai tro hien tai: NVDH
+Che do dong ho  : Demo (SimulatedClock)
+Thoi gian       : 2026-12-20 08:00:00
+Thu muc du lieu : data/demo
+1. Khach hang (CustomerMenu)
+2. Booking & Shipment (BookingMenu)
+3. Van tai & Container (TransportMenu)
+4. Chung tu & Canh bao DEM/DET (DocumentsMenu)
+5. Xem bieu phi (TariffMenu)
+6. Nhap du lieu CSV (ImportMenu)
+7. Hoan tac, Nhat ky & Dong ho (UndoAuditMenu)
+8. Doi vai tro hien tai (NVDH / NVCT / ma tuy y)
+0. Luu du lieu & Thoat
+Chon: 
+=== YCTC1: DIEU PHOI BOOKING & SHIPMENT ===
+Vai tro hien tai: NVDH
+1. Tao moi Booking & Shipment
+2. Gan vo container cho Shipment
+3. Chuyen trang thai van hanh Shipment
+4. Huy Booking & Shipment
+5. Ghi nhan phu phi phat sinh
+6. Tra cuu cap Booking & Shipment theo ma
+7. Liet ke toan bo Booking
+8. Liet ke toan bo Shipment
+0. Quay lai
+Chon: Nhap ma Shipment (shipmentId): Nhap ma vo container (containerId): Nhap correlationId (de trong = ASSIGN_CONTAINER): THANH CONG [Succeeded]: Container assigned to Shipment successfully.
+  [Booking] ID=BKG-0001 | Customer=KH01 | Line=LINE01 | Route=ROUTE01 | Status=Issued | BookingDate=2026-12-19 08:00:00 | CutOff=2026-12-23 08:00:00 | TotalCargo=1675000
+      * Hang hoa: Gao | Gia tri: 1150000
+      * Hang hoa: Hang bo sung | Gia tri: 525000
+  [Shipment] ID=BKG-0001 | Line=LINE01 | Route=ROUTE01 | Status=BookingIssued | Container=CNT007 | CreatedAt=2026-12-19 08:00:00
+
+=== YCTC1: DIEU PHOI BOOKING & SHIPMENT ===
+Vai tro hien tai: NVDH
+1. Tao moi Booking & Shipment
+2. Gan vo container cho Shipment
+3. Chuyen trang thai van hanh Shipment
+4. Huy Booking & Shipment
+5. Ghi nhan phu phi phat sinh
+6. Tra cuu cap Booking & Shipment theo ma
+7. Liet ke toan bo Booking
+8. Liet ke toan bo Shipment
+0. Quay lai
+Chon: 
+=== MENU CHINH - LOGISTICS FCL ===
+Vai tro hien tai: NVDH
+Che do dong ho  : Demo (SimulatedClock)
+Thoi gian       : 2026-12-20 08:00:00
+Thu muc du lieu : data/demo
+1. Khach hang (CustomerMenu)
+2. Booking & Shipment (BookingMenu)
+3. Van tai & Container (TransportMenu)
+4. Chung tu & Canh bao DEM/DET (DocumentsMenu)
+5. Xem bieu phi (TariffMenu)
+6. Nhap du lieu CSV (ImportMenu)
+7. Hoan tac, Nhat ky & Dong ho (UndoAuditMenu)
+8. Doi vai tro hien tai (NVDH / NVCT / ma tuy y)
+0. Luu du lieu & Thoat
+Chon: 
+=== YCTC5: HOAN TAC, NHAT KY & DONG HO ===
+Vai tro hien tai: NVDH
+Che do dong ho  : Demo (SimulatedClock)
+Thoi gian       : 2026-12-20 08:00:00
+Cho hoan tac    : NVDH=1 | NVCT=0
+1. Xem trang thai ngan xep hoan tac
+2. Hoan tac thao tac gan nhat (Undo LIFO)
+3. Xem toan bo nhat ky nghiep vu (Audit Log)
+4. Tra cuu nhat ky theo correlationId
+5. Tra cuu nhat ky theo objectId
+6. Xem thong tin dong ho hien tai
+7. Dieu khien dong ho mo phong (chi che do Demo)
+0. Quay lai
+Chon: Nhap correlationId cho luot hoan tac: HOAN TAC THANH CONG [UNDO_ALLOCATE_CONTAINER]
+  - Shipment:BKG-0001 | before="status=BookingIssued;containerId=CNT007" | after="status=BookingIssued;containerId="
+  - Container:CNT007 | before="status=InUse;routeId=ROUTE01;shipmentId=BKG-0001" | after="status=Available;routeId=;shipmentId="
+
+=== YCTC5: HOAN TAC, NHAT KY & DONG HO ===
+Vai tro hien tai: NVDH
+Che do dong ho  : Demo (SimulatedClock)
+Thoi gian       : 2026-12-20 08:00:00
+Cho hoan tac    : NVDH=0 | NVCT=0
+1. Xem trang thai ngan xep hoan tac
+2. Hoan tac thao tac gan nhat (Undo LIFO)
+3. Xem toan bo nhat ky nghiep vu (Audit Log)
+4. Tra cuu nhat ky theo correlationId
+5. Tra cuu nhat ky theo objectId
+6. Xem thong tin dong ho hien tai
+7. Dieu khien dong ho mo phong (chi che do Demo)
+0. Quay lai
+Chon: 
+=== MENU CHINH - LOGISTICS FCL ===
+Vai tro hien tai: NVDH
+Che do dong ho  : Demo (SimulatedClock)
+Thoi gian       : 2026-12-20 08:00:00
+Thu muc du lieu : data/demo
+1. Khach hang (CustomerMenu)
+2. Booking & Shipment (BookingMenu)
+3. Van tai & Container (TransportMenu)
+4. Chung tu & Canh bao DEM/DET (DocumentsMenu)
+5. Xem bieu phi (TariffMenu)
+6. Nhap du lieu CSV (ImportMenu)
+7. Hoan tac, Nhat ky & Dong ho (UndoAuditMenu)
+8. Doi vai tro hien tai (NVDH / NVCT / ma tuy y)
+0. Luu du lieu & Thoat
+Chon: Nhap ma vai tro (NVDH / NVCT / hoac ma thu nghiem EC3): 
+=== MENU CHINH - LOGISTICS FCL ===
+Vai tro hien tai: NVCT
+Che do dong ho  : Demo (SimulatedClock)
+Thoi gian       : 2026-12-20 08:00:00
+Thu muc du lieu : data/demo
+1. Khach hang (CustomerMenu)
+2. Booking & Shipment (BookingMenu)
+3. Van tai & Container (TransportMenu)
+4. Chung tu & Canh bao DEM/DET (DocumentsMenu)
+5. Xem bieu phi (TariffMenu)
+6. Nhap du lieu CSV (ImportMenu)
+7. Hoan tac, Nhat ky & Dong ho (UndoAuditMenu)
+8. Doi vai tro hien tai (NVDH / NVCT / ma tuy y)
+0. Luu du lieu & Thoat
+Chon: 
+=== YCTC4 & YC4: CHUNG TU DEBIT NOTE & CANH BAO DEM/DET ===
+Vai tro hien tai: NVCT
+1. Quet canh bao DEM/DET (YC4 - NVDH)
+2. Lap Debit Note nhap (NVCT)
+3. Them phieu dieu chinh (AdjustmentNote) vao Debit Note nhap (NVCT)
+4. Phat hanh Debit Note bat bien (NVCT)
+5. Tra cuu Debit Note theo ma chung tu
+6. Tra cuu Debit Note theo ma lo hang (Shipment)
+0. Quay lai
+Chon chuc nang: Nhap ma Debit Note nhap: Nhap ma lo hang (Shipment ID): Nhap ma truy vet (Correlation ID, Enter de tu dong sinh): 
+--- KET QUA THAO TAC CHUNG TU ---
+Thao tac         : CREATE_DRAFT_DEBIT_NOTE
+Ket qua          : THANH CONG
+Ma Debit Note    : DRAFT007
+Ghi Audit Log    : DA GHI
+Thong bao        : Draft DebitNote created.
+
+=== YCTC4 & YC4: CHUNG TU DEBIT NOTE & CANH BAO DEM/DET ===
+Vai tro hien tai: NVCT
+1. Quet canh bao DEM/DET (YC4 - NVDH)
+2. Lap Debit Note nhap (NVCT)
+3. Them phieu dieu chinh (AdjustmentNote) vao Debit Note nhap (NVCT)
+4. Phat hanh Debit Note bat bien (NVCT)
+5. Tra cuu Debit Note theo ma chung tu
+6. Tra cuu Debit Note theo ma lo hang (Shipment)
+0. Quay lai
+Chon chuc nang: Nhap ma Debit Note can tra cuu: 
+--- CHI TIET DEBIT NOTE ---
+Ma chung tu      : DRAFT007
+Ma lo hang       : BKG-0007
+Trang thai       : DRAFT (Chưa phát hành)
+Thoi diem lap    : 2026-12-20 08:00:00
+Khoan phi goc (4):
+  - [FREIGHT] Freight Fee: 1800000 VND
+  - [DEM] Demurrage (DEM) Fee: 500000 VND
+  - [DET] Detention (DET) Fee: 280000 VND
+  - [SURCHARGE_THC] Surcharge - THC: 150000 VND
+Tong goc         : 2730000 VND
+Phieu dieu chinh : (khong co)
+Tong sau dieu ch : 2730000 VND
+
+=== YCTC4 & YC4: CHUNG TU DEBIT NOTE & CANH BAO DEM/DET ===
+Vai tro hien tai: NVCT
+1. Quet canh bao DEM/DET (YC4 - NVDH)
+2. Lap Debit Note nhap (NVCT)
+3. Them phieu dieu chinh (AdjustmentNote) vao Debit Note nhap (NVCT)
+4. Phat hanh Debit Note bat bien (NVCT)
+5. Tra cuu Debit Note theo ma chung tu
+6. Tra cuu Debit Note theo ma lo hang (Shipment)
+0. Quay lai
+Chon chuc nang: Da thoat menu chung tu.
+
+=== MENU CHINH - LOGISTICS FCL ===
+Vai tro hien tai: NVCT
+Che do dong ho  : Demo (SimulatedClock)
+Thoi gian       : 2026-12-20 08:00:00
+Thu muc du lieu : data/demo
+1. Khach hang (CustomerMenu)
+2. Booking & Shipment (BookingMenu)
+3. Van tai & Container (TransportMenu)
+4. Chung tu & Canh bao DEM/DET (DocumentsMenu)
+5. Xem bieu phi (TariffMenu)
+6. Nhap du lieu CSV (ImportMenu)
+7. Hoan tac, Nhat ky & Dong ho (UndoAuditMenu)
+8. Doi vai tro hien tai (NVDH / NVCT / ma tuy y)
+0. Luu du lieu & Thoat
+Chon: Da dong bo du lieu va thoat an toan.
+
+Seed demo smoke PASS
