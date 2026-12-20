@@ -9,9 +9,20 @@
 #include "domain/transport/Container.h"
 #include "domain/transport/ShippingLine.h"
 #include "domain/transport/ShippingRoute.h"
+#include "infrastructure/persistence/codecs/BookingCodec.h"
+#include "infrastructure/persistence/codecs/ContainerCodec.h"
+#include "infrastructure/persistence/codecs/CustomerCodec.h"
+#include "infrastructure/persistence/codecs/CustomerOperationCodec.h"
 #include "infrastructure/persistence/codecs/DebitNoteCodec.h"
+#include "infrastructure/persistence/codecs/ShipmentCodec.h"
+#include "infrastructure/persistence/codecs/ShippingLineCodec.h"
+#include "infrastructure/persistence/codecs/ShippingRouteCodec.h"
+#include "infrastructure/persistence/codecs/TariffCodec.h"
 
 #include <stdexcept>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
 
 namespace logistics {
 
@@ -106,13 +117,86 @@ const std::filesystem::path& FileDataRepository::getDataDirectory() const noexce
 
 void FileDataRepository::loadAll() {
     std::filesystem::create_directories(dataDirectory_);
-    // Điểm nối codec: khi các tác giả Entity hoàn tất codec tại persistence/codecs/,
-    // gọi từng codec đọc file tương ứng tại đây.
+
+    auto loadedCustomers = CustomerCodec::loadFromFile(dataDirectory_ / "customers.txt");
+    auto loadedBookings = BookingCodec::loadFromFile(dataDirectory_ / "bookings.txt");
+    auto loadedShipments = ShipmentCodec::loadFromFile(dataDirectory_ / "shipments.txt");
+    auto loadedCustomerOps =
+        CustomerOperationCodec::loadFromFile(dataDirectory_ / "customer_operations.txt");
+    auto loadedContainers = ContainerCodec::loadFromFile(dataDirectory_ / "containers.txt");
+    auto loadedShippingLines =
+        ShippingLineCodec::loadFromFile(dataDirectory_ / "shipping_lines.txt");
+    auto loadedShippingRoutes =
+        ShippingRouteCodec::loadFromFile(dataDirectory_ / "shipping_routes.txt");
+    auto loadedTariffs = TariffCodec::loadFromFile(dataDirectory_ / "tariffs.txt");
+    auto loadedDebitNotes = DebitNoteCodec::loadFromFile(dataDirectory_ / "debit_notes.txt");
+
+    customers_.clear();
+    for (auto& item : loadedCustomers) {
+        customers_[item.getCustomerId()] = std::make_unique<Customer>(std::move(item));
+    }
+
+    bookings_.clear();
+    for (auto& item : loadedBookings) {
+        bookings_[item.getBookingId()] = std::make_unique<Booking>(std::move(item));
+    }
+
+    shipments_.clear();
+    for (auto& item : loadedShipments) {
+        shipments_[item.getShipmentId()] = std::make_unique<Shipment>(std::move(item));
+    }
+
+    customerOperations_.clear();
+    for (auto& item : loadedCustomerOps) {
+        customerOperations_[item.getBookingId()] =
+            std::make_unique<CustomerOperation>(std::move(item));
+    }
+
+    containers_.clear();
+    for (auto& item : loadedContainers) {
+        containers_[item.getContainerId()] = std::make_unique<Container>(std::move(item));
+    }
+
+    shippingLines_.clear();
+    for (auto& item : loadedShippingLines) {
+        shippingLines_[item.getShippingLineId()] = std::make_unique<ShippingLine>(std::move(item));
+    }
+
+    shippingRoutes_.clear();
+    for (auto& item : loadedShippingRoutes) {
+        shippingRoutes_[item.getShippingRouteId()] =
+            std::make_unique<ShippingRoute>(std::move(item));
+    }
+
+    tariffs_.clear();
+    for (auto& item : loadedTariffs) {
+        tariffs_[makeTariffKey(item)] = std::make_unique<Tariff>(std::move(item));
+    }
+
+    debitNotes_.clear();
+    for (auto& ptr : loadedDebitNotes) {
+        if (ptr) {
+            const std::string id = ptr->debitNoteId();
+            debitNotes_.emplace(id, std::move(ptr));
+        }
+    }
 }
 
 void FileDataRepository::persistAll() const {
     std::filesystem::create_directories(dataDirectory_);
-    // Điểm nối codec: ghi tạm (temp file) rồi đổi tên nguyên tử sang file chính khi commit().
+
+    CustomerCodec::saveToFile(dataDirectory_ / "customers.txt", collectAll(customers_));
+    BookingCodec::saveToFile(dataDirectory_ / "bookings.txt", collectAll(bookings_));
+    ShipmentCodec::saveToFile(dataDirectory_ / "shipments.txt", collectAll(shipments_));
+    CustomerOperationCodec::saveToFile(
+        dataDirectory_ / "customer_operations.txt", collectAll(customerOperations_));
+    ContainerCodec::saveToFile(dataDirectory_ / "containers.txt", collectAll(containers_));
+    ShippingLineCodec::saveToFile(
+        dataDirectory_ / "shipping_lines.txt", collectAll(shippingLines_));
+    ShippingRouteCodec::saveToFile(
+        dataDirectory_ / "shipping_routes.txt", collectAll(shippingRoutes_));
+    TariffCodec::saveToFile(dataDirectory_ / "tariffs.txt", collectAll(tariffs_));
+    DebitNoteCodec::saveToFile(dataDirectory_ / "debit_notes.txt", collectAll(debitNotes_));
 }
 
 // 1. Quản lý giao dịch
