@@ -18,19 +18,19 @@ namespace logistics {
 //   + DebitNote theo dõi ID được thêm mới và bản nháp bị xóa để rollback chính xác.
 class FakeDataRepository : public IDataRepository {
 public:
-    FakeDataRepository() = default;
-    ~FakeDataRepository() override = default;
+    FakeDataRepository();
+    ~FakeDataRepository() override;
 
-    //  1. Quản lý giao dịch nguyên tử (Transaction) 
+    // 1. Quản lý giao dịch nguyên tử (Transaction)
     void beginTransaction() override;
     void commit() override;
     void rollback() override;
     bool isInTransaction() const noexcept override;
 
-    //  Helper cho test: ép lỗi khi commit để kiểm thử rollback 
+    // Helper cho test: ép lỗi khi commit để kiểm thử rollback
     void setFailOnCommit(bool shouldFail) noexcept;
 
-    //  2. Các Entity nghiệp vụ cấp gốc 
+    // 2. Các Entity nghiệp vụ cấp gốc
     // Customer
     Customer* findCustomerById(const std::string& id) override;
     const Customer* findCustomerById(const std::string& id) const override;
@@ -74,7 +74,7 @@ public:
     void addDebitNote(std::unique_ptr<DebitNote> debitNote) override;
     bool removeDraftDebitNote(const std::string& debitNoteId) override;
 
-    // 3. Danh mục vận tải và biểu phí 
+    // 3. Danh mục vận tải và biểu phí
     // ShippingLine
     ShippingLine* findShippingLineById(const std::string& id) override;
     const ShippingLine* findShippingLineById(const std::string& id) const override;
@@ -111,21 +111,8 @@ private:
     std::unordered_map<std::string, std::unique_ptr<ShippingRoute>> shippingRoutes_;
     std::unordered_map<std::string, std::unique_ptr<Tariff>> tariffs_;
 
-    // Snapshot & journal cho transaction (không copy DebitNote)
-    struct Snapshot {
-        std::unordered_map<std::string, Customer> customers;
-        std::unordered_map<std::string, Booking> bookings;
-        std::unordered_map<std::string, Shipment> shipments;
-        std::unordered_map<std::string, CustomerOperation> customerOperations;
-        std::unordered_map<std::string, Container> containers;
-        std::unordered_map<std::string, ShippingLine> shippingLines;
-        std::unordered_map<std::string, ShippingRoute> shippingRoutes;
-        std::unordered_map<std::string, Tariff> tariffs;
-
-        std::unordered_set<std::string> addedDebitNoteIds;
-        std::unordered_map<std::string, std::unique_ptr<DebitNote>> removedDraftDebitNotes;
-    };
-
+    // Khai báo trước, định nghĩa đầy đủ trong FakeDataRepository.cpp để tránh incomplete type
+    struct Snapshot;
     std::unique_ptr<Snapshot> snapshot_;
 
     void clearTransactionState() noexcept;
