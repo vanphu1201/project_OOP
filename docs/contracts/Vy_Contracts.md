@@ -1,55 +1,223 @@
-# Hợp đồng phần Phạm Phương Vy (đề xuất tích hợp)
+# Hợp đồng tích hợp – Phạm Phương Vy
 
-Đối chiếu nháp.docx mục 2.3, 3.1, 4, 7–9; D3 mục 2.1, 2.2, 4.1.8, 4.1.9, 4.1.22; D2 C-03 đến C-09, C-14 đến C-17, C-21 đến C-29, YC2 EC1–EC6, C1–C8.
+Phạm vi: Money, DemDetTier, Tariff, IFeeCalculator, FreightFeeCalculator, DemDetFeeCalculator, ICsvReader, CSVReader, ImportValidator, ImportService, ImportReport và FakeCsvReader.
 
-## Public API do Vy quản lý
+Căn cứ: D2 (MC1–MC3, C-04, C-21–C-29, C-21A, YC2), D3, quy chuẩn triển khai code của nhóm và mã nguồn trong project_OOP-main (2).zip ngày 20/12/2026. Tài liệu này mô tả API hiện tại; các mục chưa hoàn thành được ghi riêng.
 
-- Money(int64_t): không âm; getValue; +, -, *, ==, !=, <, <=, >, >=. Giá trị điều chỉnh có dấu dùng int64_t nhưng thuộc AdjustmentNote (Trúc).
-- DemDetTier(startDay, optional<int> endDay, Money dailyRate): ngày bắt đầu dương, ngày kết thúc bao gồm chính ngày đó; nullopt là bậc cuối vô hạn; calculateFee và countDays.
-- Tariff: cấu hình theo hãng, tuyến và khoảng thời gian [effectiveFrom, effectiveTo). Thiếu từng loại dữ liệu được biểu diễn bằng optional, map không có key hoặc vector rỗng; tra cứu phí cần tính phải báo lỗi, không mặc định 0. Đơn giá dương; danh sách bậc hoàn chỉnh nối tiếp từ ngày 1, giá tăng dần. D2 giả định cấu hình hợp lệ; kiểm tra tối thiểu trong constructor bảo vệ invariant D3.
-- lookupFreightRate(line, route, bookingDate), lookupSurcharge(type, line, route, recordedAt), lookupCancellationFee(line, route, cancelledAt, cutOffTime). Ngưỡng phí hủy lấy bậc có minHoursBeforeCutOff lớn nhất không vượt số giờ còn lại. 0 giờ là bậc mặc định; đúng ngưỡng được hưởng bậc đó. Sau cắt máng dùng bậc 0 nếu nghiệp vụ vẫn cho hủy. Phúc cần xác nhận quy ước ngưỡng.
-- IFeeCalculator::calculate(const FeeCalculationContext&) const trả Money, báo thiếu/sai qua ngoại lệ chuẩn. getFeeType() phân biệt Freight, DEM, DET. Trúc tạo 3 đối tượng: FreightFeeCalculator, DemDetFeeCalculator(DEM), DemDetFeeCalculator(DET), tiêm tham chiếu hằng vào DebitNoteService và chọn từng biểu phí đúng mốc. Context mượn Booking, Shipment, ShippingRoute, Tariff trong phạm vi gọi, không lưu tham chiếu sau phép tính. Freight sử dụng ngày Booking, DEM/DET dùng tariffTime do dịch vụ gọi truyền; D2 không chốt rõ mốc hiệu lực DEM/DET nên cần thống nhất.
-- DEM và DET cùng lấy từ arrivedAt đến completedAt theo D2 C-27; số ngày miễn phí riêng, làm tròn lên phần vượt (C-28), cộng từng bậc. Không dùng clock hệ điều hành.
-- ICsvReader::read(path) const -> CsvRows (kèm số dòng vật lý bắt đầu và dữ liệu theo giá trị); CSVReader dùng RAII, hỗ trợ BOM, CRLF, quote, escape quote và trường nhiều dòng; lỗi cấu trúc quote từ chối cả file.
-- ImportValidator(const IDataRepository&, const IClock&) chỉ đọc, validate(rows, kind), validateRow(rows, kind). ImportService previewImport(roleCode, kind, path) và confirmImport(roleCode, confirmed). Chỉ một lượt chờ xác nhận, không nhập lại bằng confirm cũ, gọi service nghiệp vụ mỗi dòng.
-- ImportReport đếm từ các bản ghi theo giá trị; validRows bao gồm importedRows; totalRows = validRows + invalidRows. Khi AuditFailed, các dòng chưa chạy giữ Valid, không đồng nghĩa đã nhập.
+## 1. Hợp đồng Money và biểu phí
 
-## Những hợp đồng cần xác nhận với chủ sở hữu trước khi merge
+- Money: kiểu giá trị `std::int64_t`, không âm. Constructor `explicit Money(std::int64_t value = 0)`; `getValue()`; hỗ trợ cộng, trừ, nhân với số nguyên và so sánh. Phép toán trả Money mới; từ chối kết quả âm hoặc tràn số. Giá trị điều chỉnh có dấu của AdjustmentNote dùng int64_t riêng, thuộc phạm vi Trúc.
+- DemDetTier: `DemDetTier(int startDay, std::optional<int> endDay, Money dailyRate)`. Ngày bắt đầu dương, hai đầu phạm vi được tính, đơn giá dương; endDay = nullopt biểu diễn bậc cuối vô hạn. `countDays(std::int64_t overdueDays)` và `calculateFee(std::int64_t overdueDays)` chỉ tính số ngày thuộc bậc.
+- Tariff: cấu hình cho một hãng, một tuyến, khoảng hiệu lực [effectiveFrom, effectiveTo). Tất cả mốc dùng DateTime của Phú. Cước, số ngày miễn DEM/DET dùng optional; phụ phí thiếu được biểu diễn bằng key không tồn tại, danh sách bậc thiếu bằng vector rỗng. Không đồng nhất thiếu cấu hình với giá trị 0. Cấu hình bậc DEM/DET nếu có phải nối tiếp từ ngày 1, đơn giá tăng dần và bậc cuối không giới hạn.
 
-Không có mã nguồn repo thật trong tài liệu gửi kèm. Lần truy cập Git không thành công do TLS. Bộ thử nghiệm dùng header giả lập đặt riêng ngoài github/; không sao chép các header này vào repo nhóm.
+Public API của Tariff:
 
-1. Phú: DateTime là std::chrono::time_point<std::chrono::system_clock, std::chrono::seconds> (đề xuất). Cần thống nhất múi giờ/parse DateTime; code fixture dùng YYYY-MM-DDTHH:MM:SS theo trục thời gian mô phỏng. IClock::now() const trả DateTime. Nếu DateTime hoặc Role thực khác thì chỉnh chỗ gọi, không thay file của Phú.
-2. Phú: IDataRepository có findContainer/findCustomer/findShippingLine/findShippingRoute(id) const trả optional theo UML. AuditLog::record(roleCode, action, ids, before, after, result, optional<reason>) trả bool. Cần thống nhất log trường hợp role không hợp lệ và before/after theo đúng API thực.
-3. Phúc: SurchargeType được khai báo qua domain/booking/SurchargeRecord.h; CargoItem(name, Money). Booking, Shipment cung cấp getter đúng sơ đồ 4.1.2. createBookingAndShipment(roleCode, customerId, shippingLineId, routeId, cutOffTime, cargoItems) trả BookingShipmentResult {success, bookingId, message}. Phúc thực hiện transaction tạo Booking + Shipment + CustomerOperation, tự sinh Booking ID/ngày cấp theo IClock, không lưu nửa chừng. Nếu API dùng Role enum hoặc DTO khác, điều chỉnh call tại ImportService.cpp.
-4. Vân: ContainerService::addContainer(roleCode, id, statusCode) trả bool. Đề xuất chấp nhận Available và OutOfService cho danh mục, không tạo InUse thiếu liên kết. ShippingLine::isActive(), ShippingRoute::getShippingRouteId(), getDistanceKm(), getShippingLineIds() const. Nếu addContainer dùng ContainerStatus enum cần đổi tại call, không khai báo lại enum của Vân.
-5. Vân và Phú: schema tải biểu phí do hãng cung cấp, codec, tìm biểu phí đúng hãng/tuyến/mốc, bắt chồng thời gian giữa nhiều Tariff, trách nhiệm commit/audit. Constructor Tariff bảo vệ từng biểu phí; việc chọn duy nhất giữa nhiều phiên bản thuộc repository/service. Menu Tariff chỉ xem, không cho người dùng chỉnh giá (C-21A).
-6. Log nhập: mỗi service gốc phải bảo đảm transaction và audit theo hợp đồng nhóm. ImportService ghi thêm nhật ký lượt nhập; nếu ghi log lượt nhập lỗi sau commit nghiệp vụ thì dừng các dòng sau, gắn AuditFailed và giữ số dòng đã commit, không giả báo thành công hoặc rollback bừa. Chính sách nguyên tử giữa hai file vẫn cần Phú/Vân chốt.
+```cpp
+bool appliesTo(const std::string& lineId, const std::string& routeId,
+               DateTime time) const;
+Money lookupFreightRate(const std::string& lineId,
+                        const std::string& routeId, DateTime bookingDate) const;
+Money lookupSurcharge(SurchargeType type, const std::string& lineId,
+                      const std::string& routeId, DateTime recordedAt) const;
+Money lookupCancellationFee(const std::string& lineId,
+                            const std::string& routeId,
+                            DateTime cancelledAt, DateTime cutOffTime) const;
+std::optional<int> getFreeDays(FeeType type) const;
+const std::vector<DemDetTier>& getTiers(FeeType type) const &;
+std::string getShippingLineId() const;
+std::string getRouteId() const;
+DateTime getEffectiveFrom() const noexcept;
+DateTime getEffectiveTo() const noexcept;
+```
 
-## Schema CSV tạm đề xuất (không phải schema nhóm đã duyệt)
+- SurchargeType dùng định nghĩa trong domain/booking/SurchargeRecord.h, không khai báo lại.
+- Tra cứu sai hãng, tuyến hoặc thời điểm hiệu lực: std::invalid_argument. Thiếu loại phí cần tra cứu: std::runtime_error. Service gọi chịu trách nhiệm thông báo, từ chối nghiệp vụ và ghi nhật ký.
+- Phí hủy: số giờ nguyên còn lại trước giờ cắt máng lấy từ cancelledAt.secondsUntil(cutOffTime). Chọn bậc có minHoursBeforeCutOff lớn nhất không vượt số giờ còn lại; đúng ngưỡng dùng bậc đó. Sau cắt máng dùng bậc 0 nếu BookingShipmentService cho phép hủy. Việc cho phép hủy không thuộc Tariff.
+- Service gọi chọn đúng một Tariff từ repository.getAllTariffs() qua appliesTo. Không tìm thấy hoặc nhiều biểu phí cùng phù hợp đều không được tự chọn một mức phí.
 
-Container: containerId,status. ID ký tự ASCII chữ/số/_/-, không rỗng. status Available hoặc OutOfService.
-Booking: requestId,customerId,shippingLineId,routeId,cutOffTime,cargoItems. requestId chỉ dùng phát hiện trùng trong cùng file và truy vết, KHÔNG phải BookingId. C-03/C-07 quy định mã Booking và ngày Booking tự sinh. cargoItems là các cặp tên|thànhTiền phân cách bằng dấu chấm phẩy; tên không chứa | hoặc ;. Có thể có tên trùng, giá dương nguyên. Thời điểm cắt máng phải sau now().
-Dữ liệu Booking giống nhau nhưng requestId khác không mặc nhiên bị từ chối vì D2 cho phép phát sinh yêu cầu giống nhau; chống nhập lại requestId giữa các lượt cần thêm trường idempotency trong kho do nhóm chốt.
+## 2. Hợp đồng IFeeCalculator với DebitNoteService (Trúc)
 
-## Tích hợp CMake
+```cpp
+struct FeeCalculationContext {
+    const Booking& booking;
+    const Shipment& shipment;
+    const ShippingRoute& route;
+    const Tariff& tariff;
+    DateTime tariffTime;
+};
 
-Vy quản lý đúng bảy CMakeLists.txt của module mình: src/domain/fees, src/domain/import, src/infrastructure/csv, src/presentation/fees, src/presentation/import, tests/src/unit/fees, tests/src/unit/import. Không sửa CMakeLists.txt cấp gốc của Phú hoặc tạo file CMake chung trong tests/src/fakes. FakeCsvReader.cpp được đăng ký từ module test import.
+class IFeeCalculator {
+public:
+    virtual ~IFeeCalculator() = default;
+    virtual FeeType getFeeType() const noexcept = 0;
+    virtual Money calculate(const FeeCalculationContext& context) const = 0;
+};
+```
 
-Phú cần chốt cách nối các module với cấu hình gốc. Mỗi module cung cấp OBJECT target, với tên:
-- vy_fees, vy_import, vy_csv, vy_fee_menu, vy_import_menu (mã sản phẩm).
-- vy_fee_tests, vy_import_tests (mã test, target import kèm FakeCsvReader.cpp).
+- FreightFeeCalculator: FeeType::Freight; cước = đơn giá theo ngày cấp Booking nhân khoảng cách tuyến.
+- DemDetFeeCalculator(FeeType): chỉ nhận DEM hoặc DET. Tính thời gian từ arrivedAt đến completedAt, trừ số ngày miễn riêng, làm tròn lên số ngày vượt và cộng phí từng bậc.
+- Context chỉ mượn đối tượng trong phạm vi gọi, không lưu tham chiếu lại. Calculator không sửa Booking, Shipment, Tariff hay DebitNote, không truy cập file hoặc đồng hồ hệ điều hành.
+- DebitNoteService nhận ba calculator qua constructor injection. Theo code hiện tại, Trúc chọn hiệu lực cước theo bookingDate, hiệu lực DEM/DET theo arrivedAt. Mốc DEM/DET này cần được nhóm xác nhận nếu D2/D3 điều chỉnh.
+- Trúc tổng hợp các khoản phí và xử lý DebitNote; không sao chép công thức của calculator. DemDetAlertService đọc getFreeDays(DEM/DET), phân biệt nullopt và 0 để báo thiếu cấu hình.
 
-Nếu dùng các target này, Phú thêm add_subdirectory tương ứng và target_link_libraries cho executable/library của nhóm; ví dụ add_subdirectory(src/domain/fees) rồi target_link_libraries(<tên target của nhóm> PRIVATE vy_fees). Không đồng thời glob lại các .cpp đã đưa vào OBJECT target để tránh định nghĩa lặp. Nếu CMake gốc đã có quy ước khác, thống nhất cách đăng ký source trước khi ghép. Cấu hình kích hoạt C++17, cảnh báo và sanitizer theo ENABLE_SANITIZERS trên GCC/Clang.
+## 3. Hợp đồng API với Trần Văn Phú
 
-Test unit có hàm logistics::testClassName(); riêng logistics::testCSVReader(const std::filesystem::path&) nhận thư mục tạm. Phú đăng ký test trong harness chung; test nghiệp vụ liên module hiện chạy bởi bộ thử riêng. Không sao chép CMakeLists.txt hoặc contract_stubs từ bộ kiểm thử độc lập vào repo.
+### DateTime và IClock
 
-Sau khi thống nhất API với các thành viên và tích hợp root CMake thật, chạy từ repo:
-    cmake -S . -B build
-    cmake --build build
-    ctest --test-dir build --output-on-failure
-Bật sanitizer bằng -DENABLE_SANITIZERS=ON theo README trên nền tảng hỗ trợ.
-Bộ kiểm thử độc lập đã chạy g++ sạch cảnh báo với hợp đồng giả lập; CMake/CTest chưa thực thi trong môi trường tạo gói (không cài cmake). Không tuyên bố build toàn repo đạt.
+- Include domain/common/DateTime.h và domain/interfaces/IClock.h. Dùng class DateTime thật của Phú, không dùng std::chrono::time_point thay thế.
+- IClock::now() const trả DateTime. Tính chênh lệch bằng secondsUntil(), so sánh bằng các toán tử DateTime.
+- CSV dùng DateTime::parse(), yêu cầu đầy đủ định dạng YYYY-MM-DD HH:MM:SS (19 ký tự, dấu cách giữa ngày và giờ). Dùng toString() khi cần xuất dạng chuẩn.
 
-## Rà soát an toàn bổ sung
-- ImportReport::getMessage() trên lvalue trả const std::string&, trên đối tượng tạm trả std::string theo giá trị; không trả tham chiếu vào đối tượng đã hết vòng đời. Không tạo báo cáo Completed còn dòng Valid chưa xử lý.
-- ImportValidator từ chối ImportKind ngoài hai giá trị quy định. Các thuộc tính và cấu trúc DTO công khai vẫn giữ tên theo hợp đồng đề xuất; thuộc tính private dùng hậu tố _.
+### IDataRepository
+
+ImportValidator nhận const IDataRepository& và const IClock& qua constructor. Các hàm tra cứu bản const đang sử dụng:
+
+```cpp
+const Container* findContainerById(const std::string& id) const;
+const Customer* findCustomerById(const std::string& id) const;
+const ShippingLine* findShippingLineById(const std::string& id) const;
+const ShippingRoute* findShippingRouteById(const std::string& id) const;
+std::vector<const Tariff*> getAllTariffs() const;
+```
+
+Con trỏ trả về chỉ để quan sát, nullptr là không tìm thấy. Không sở hữu hoặc lưu các con trỏ này qua lần thay đổi Repository. getAllTariffs phục vụ các Service tra biểu phí.
+
+### AuditLog
+
+```cpp
+bool recordSuccess(Role role, const std::string& operationType,
+                   const std::string& correlationId, AuditActionKind actionKind,
+                   std::vector<AffectedObjectChange> affectedObjects);
+bool recordFailure(const std::string& rawRoleCode,
+                   const std::string& operationType,
+                   const std::string& correlationId,
+                   std::vector<AffectedObjectChange> affectedObjects,
+                   const std::string& rejectionReason);
+```
+
+- ImportService nhận AuditLog&. Thành công dùng parseRole và recordSuccess; thao tác bị từ chối dùng recordFailure với mã vai trò gốc. Không gọi API record chung cũ, không ghi trực tiếp file log.
+- Nếu nghiệp vụ gốc đã commit nhưng audit thất bại: giữ số dòng đã lưu đúng thực tế, dừng các dòng tiếp theo và trả ImportStatus::AuditFailed. Không tự động thử lại hoặc báo đã rollback nếu dữ liệu đã được lưu.
+- Nhật ký lượt nhập không thay thế nhật ký tạo/cập nhật đối tượng nghiệp vụ của Service gốc. Cần thống nhất với Phú và Vân về bảo toàn nhật ký khi nghiệp vụ đã commit nhưng ghi log thất bại.
+
+## 4. Hợp đồng với Nguyễn Anh Phúc
+
+BookingShipmentService là nơi khởi tạo Booking và Shipment từ yêu cầu CSV.
+
+```cpp
+BookingShipmentResult createBookingAndShipment(
+    const std::string& rawRoleCode,
+    const std::string& customerId,
+    const std::string& shippingLineId,
+    const std::string& routeId,
+    const DateTime& cutOffTime,
+    const std::vector<CargoItem>& cargoItems,
+    const std::string& correlationId = "CREATE_BOOKING_SHIPMENT");
+```
+
+ImportService đọc BookingShipmentResult qua các hàm sau:
+
+```cpp
+bool succeeded() const noexcept;
+BookingShipmentStatus status() const noexcept;
+bool auditLogged() const noexcept;
+const std::optional<std::string>& bookingId() const noexcept;
+const std::optional<Booking>& booking() const noexcept;
+const std::optional<Shipment>& shipment() const noexcept;
+const std::string& message() const noexcept;
+```
+
+- Không dùng các member success/bookingId/message kiểu struct cũ.
+- Phúc tự sinh mã, ngày cấp và trạng thái khởi tạo; mã Booking và Shipment đồng bộ. Kiểm tra khách hàng tồn tại. CustomerOperationService phải được truyền vào BookingShipmentService trong Composition Root để tạo CustomerOperation trong cùng giao dịch với Booking và Shipment. ImportService không tự tạo các Entity hoặc giao dịch lồng nhau.
+- CargoItem(std::string productName, Money amount); thông tin giá trị hàng hóa dùng Money. Mã nhập requestId không phải mã Booking chính thức.
+- Phụ phí và phí hủy Booking: BookingShipmentService cần tự chọn Tariff và gọi lookupSurcharge/lookupCancellationFee theo IClock, không lấy số tiền do nhân viên tự nhập. Đây là yêu cầu tích hợp nghiệp vụ còn chờ Phúc hoàn thiện; API của Vy đã có.
+
+## 5. Hợp đồng với Nguyễn Thị Hồng Vân
+
+```cpp
+void ContainerService::registerContainer(
+    const std::string& containerId, bool outOfService = false);
+```
+
+- ImportService truyền false cho Available, true cho OutOfService. Không nhập Container InUse thiếu liên kết Shipment. Service trả void, lỗi được báo qua ngoại lệ; không gọi addContainer hoặc tự ghi Entity vào Repository.
+- ImportValidator tra ShippingLine và ShippingRoute bằng Repository; kiểm tra ShippingRoute::isOperatedBy(lineId) và ShippingLine::operatesShippingRoute(routeId). Calculator sử dụng ShippingRoute::getShippingRouteId() và getDistanceKm().
+- Việc lưu/đọc dữ liệu nghiệp vụ thuộc FileDataRepository, không thuộc ImportService. Schema và TariffCodec cần thống nhất với Vân để nạp biểu phí do hãng cung cấp theo C-21A. Hiện chưa có codec Tariff và cơ chế lưu/đọc thực tế hoàn chỉnh. Cần bổ sung cùng Vân, không tự sửa file thuộc người khác.
+- ContainerService cần phối hợp bổ sung nhật ký tạo Container theo yêu cầu nhóm (C-45, C-46); ImportService hiện ghi kết quả từng dòng và lượt nhập.
+
+## 6. Hợp đồng nhập CSV
+
+```cpp
+class ICsvReader {
+public:
+    virtual ~ICsvReader() = default;
+    virtual CsvRows read(const std::string& path) const = 0;
+};
+```
+
+CSVReader hiện thực ICsvReader ở Infrastructure, FakeCsvReader hiện thực ở tests. CsvRow chứa line (số dòng vật lý bắt đầu) và fields (vector<string>); CsvRows là vector<CsvRow>. Kết quả trả theo giá trị. CSVReader dùng RAII cho tập tin, hỗ trợ BOM, CRLF, quote, escape quote và trường nhiều dòng. Sai cấu trúc quote hoặc lỗi đọc thì từ chối tập tin.
+
+ImportValidator:
+
+```cpp
+ImportValidator(const IDataRepository& repository, const IClock& clock);
+ValidationResult validate(const CsvRows& rows, ImportKind kind) const;
+ImportRowResult validateRow(const CsvRow& row, ImportKind kind) const;
+static BookingImportRequest parseBooking(const CsvRow& row);
+```
+
+ImportService:
+
+```cpp
+ImportService(const ICsvReader& reader, const ImportValidator& validator,
+              ContainerService& containers, BookingShipmentService& bookings,
+              AuditLog& audit);
+ImportReport previewImport(const std::string& roleCode, ImportKind kind,
+                           const std::string& path);
+ImportReport confirmImport(const std::string& roleCode, bool confirmed);
+```
+
+- Chỉ NVDH được nhập. Preview không thay đổi dữ liệu. Mỗi lần giữ một lượt chờ xác nhận; confirm(false) hủy, confirm(true) kiểm tra lại rồi gọi Service gốc theo từng dòng. Không tái xác nhận bản preview đã sử dụng.
+- ImportService không sở hữu Service cộng tác, cấm copy/move; Composition Root hoặc test phải giữ các phụ thuộc sống lâu hơn ImportService. Dữ liệu tạm và báo cáo được lưu theo giá trị.
+- ImportReport cung cấp getStatus(), getCounts(), getErrors(), getRows(), getMessage(). Trạng thái báo cáo gồm Preview, Completed, Cancelled, Rejected, AuditFailed. Trạng thái dòng gồm Valid, Invalid, Imported. validRows bao gồm importedRows; totalRows = validRows + invalidRows. Báo cáo chứa số dòng, trường, mã (nếu có), nguyên nhân lỗi. Không giữ tham chiếu tới dữ liệu đã hủy. getRows() không cho gọi trên đối tượng tạm; getMessage() trên đối tượng tạm trả bản sao.
+
+Schema hiện đang được code và kiểm thử (nhóm cần chốt khi tích hợp dữ liệu thật):
+
+**Container**
+
+```csv
+containerId,status
+C1,Available
+C2,OutOfService
+```
+
+**Booking**
+
+```csv
+requestId,customerId,shippingLineId,routeId,cutOffTime,cargoItems
+REQ1,KH1,L,R,2026-12-03 12:00:00,Rice|100;Tea|200
+```
+
+ID gồm chữ, số, _ và -. cutOffTime phải sau clock.now(). cargoItems gồm các cặp tên|thành tiền nguyên dương, phân cách bằng dấu ;. Cho phép tên sản phẩm trùng. requestId được dùng để phát hiện trùng trong cùng file và truy vết; không phải BookingId. Chưa có cơ chế chống nhập lại requestId giữa nhiều lượt nhập, cần thống nhất nếu nhóm muốn bổ sung.
+
+## 7. Hợp đồng kiểm thử và Fake
+
+| Class Fake | Người phụ trách | Điểm sử dụng |
+| --- | --- | --- |
+| FakeCsvReader | Phạm Phương Vy | Thay CSVReader qua ICsvReader; addFile(path, rows), read(path); không cần file thật. |
+| FakeDataRepository | Nguyễn Thị Hồng Vân | Thay Repository qua IDataRepository; kiểm tra lưu dữ liệu và rollback qua setFailOnCommit(true). |
+| FakeClock | Trần Văn Phú | Thay IClock; thời điểm kiểm thử cố định bằng DateTime. |
+| FakeAuditLogger | Trần Văn Phú | Thay IAuditLogger trong AuditLog; kiểm tra lỗi append qua setFailNextAppend(true). |
+
+ImportServiceTest.cpp sử dụng cả bốn Fake thật từ repo, cùng ContainerService, BookingShipmentService và CustomerOperationService thật. Test đã kiểm tra preview không lưu, hủy, sai quyền, nhập Container, tạo Booking–Shipment–CustomerOperation, rollback khi commit lỗi, từ chối xác nhận lặp và lỗi audit sau commit. FakeCsvReaderTest.cpp kiểm thử FakeCsvReader riêng. ImportValidatorTest.cpp kiểm tra parseBooking, ngày và giá trị hàng hóa. CSVReaderTest.cpp sử dụng tập tin tạm thực.
+
+Kết quả 20/12/2026: 5 file test fees và 5 file test import đã biên dịch, liên kết và chạy thành công với GCC C++17 trên mã nguồn hiện tại. Không dùng header giả lập ngoài repo trong lần kiểm tra này. Các file test sử dụng hàm test, được chạy qua runner tạm để kiểm chứng. Đây chưa phải kết quả CTest hay sanitizer toàn repo.
+
+## 8. Tích hợp CMake và quyền sở hữu
+
+Vy quản lý CMakeLists.txt của src/domain/fees, src/domain/import, src/infrastructure/csv, src/presentation/fees, src/presentation/import, tests/src/unit/fees và tests/src/unit/import. Các OBJECT target hiện tại lần lượt là vy_fees, vy_import, vy_csv, vy_fee_menu, vy_import_menu, vy_fee_tests và vy_import_tests.
+
+- Phú quản lý CMakeLists.txt cấp gốc và main.cpp. Cần đăng ký các module của Vy, thống nhất tên target fees với Booking/Documents (hiện các module này kiểm tra logistics_domain_fees) và liên kết một lần, không biên dịch trùng source.
+- Test runner phải gọi đủ các hàm test của Vy; testCSVReader nhận std::filesystem::path của thư mục tạm. Target kiểm thử cần link FakeDataRepository.cpp, FakeClock.cpp, FakeAuditLogger.cpp và FakeCsvReader.cpp cùng các module nghiệp vụ thực tế; không đưa Fake vào chương trình vận hành.
+- Composition Root khởi tạo reader, validator, services, calculator, repository, clock, audit và các Menu; tiêm phụ thuộc qua constructor. TariffMenu chỉ xem, ImportMenu nhận input và hiển thị kết quả.
+- Sau khi ghép root CMake, chạy cmake -S . -B build, cmake --build build và ctest --test-dir build --output-on-failure. Chạy lại với ENABLE_SANITIZERS=ON trên môi trường hỗ trợ. Hiện chưa xác nhận CMake/CTest toàn nhóm.
+
+Các mục cần chốt tiếp: nạp/lưu Tariff (Vy–Vân); tra phụ phí, phí hủy (Phúc–Vy); nhật ký tạo Container (Vân–Phú–Vy); root CMake, Composition Root và runner chung (Phú cùng các thành viên). Không xem các mục này là đã hoàn thành chỉ vì test riêng đã pass.
