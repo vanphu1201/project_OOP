@@ -328,6 +328,40 @@ void testViolationsRollbackAndEc17() {
     expectEqual(service.pendingCount(Role::NVCT), std::size_t{0}, "committed command popped to prevent double-undo");
     expectEqual(repo.commitCount, 1, "repository commit succeeded");
 
+    // 3f. EC-17 trên các nhánh bị từ chối: recordFailure() trả false phải được phản ánh trong rejectionReason
+    const std::size_t countBefore = logger.readAll().size();
+
+    logger.setFailNextAppend(true);
+    const UndoResult ec17Empty = service.undoLast("NVCT", "CORR-EC17-EMPTY");
+    expectTrue(!ec17Empty.succeeded(), "EC-17 empty stack returns failure");
+    expectTrue(ec17Empty.rejectionReason().find("Undo stack is empty") != std::string::npos,
+               "EC-17 empty stack preserves original rejection reason");
+    expectTrue(ec17Empty.rejectionReason().find("EC-17") != std::string::npos,
+               "EC-17 empty stack reports audit append failure");
+    expectEqual(logger.readAll().size(), countBefore, "EC-17 empty stack does not add audit entry");
+
+    logger.setFailNextAppend(true);
+    const UndoResult ec17BadRole = service.undoLast("ADMIN", "CORR-EC17-ROLE");
+    expectTrue(!ec17BadRole.succeeded(), "EC-17 invalid role returns failure");
+    expectTrue(ec17BadRole.rejectionReason().find("Invalid or missing role code") != std::string::npos,
+               "EC-17 invalid role preserves original rejection reason");
+    expectTrue(ec17BadRole.rejectionReason().find("EC-17") != std::string::npos,
+               "EC-17 invalid role reports audit append failure");
+    expectEqual(logger.readAll().size(), countBefore, "EC-17 invalid role does not add audit entry");
+
+    service.registerCommand(Role::NVCT, std::make_unique<StubCommand>(
+        Role::NVCT, UndoableOperationType::CreateAdjustment, "FAIL-EC17", execLog, StubMode::ReturnFailure));
+    logger.setFailNextAppend(true);
+    const UndoResult ec17CmdFail = service.undoLast("NVCT", "CORR-EC17-CMD");
+    expectTrue(!ec17CmdFail.succeeded(), "EC-17 command failure returns failure");
+    expectEqual(service.pendingCount(Role::NVCT), std::size_t{1},
+                "EC-17 command failure keeps command on stack");
+    expectTrue(ec17CmdFail.rejectionReason().find("EC-17") != std::string::npos,
+               "EC-17 command failure reports audit append failure");
+    expectTrue(ec17CmdFail.rejectionReason() != "EC-17",
+               "EC-17 command failure keeps original rejection reason");
+    expectEqual(logger.readAll().size(), countBefore, "EC-17 command failure does not add audit entry");
+
     std::cout << "[GROUP] UndoService violations, rollback & EC-17: done\n";
 }
 
