@@ -439,6 +439,7 @@ void testCancelledShipmentAndRollbackSafety() {
     Booking booking("SH-CANCEL", "CUST-02", "LINE-1", "ROUTE-1", createdAt, cutOff,
                     {CargoItem("Tea", Money(500000))});
     Shipment shipment("SH-CANCEL", "LINE-1", "ROUTE-1", createdAt);
+    shipment.addSurcharge(SurchargeRecord(SurchargeType::THC, Money(100000), createdAt));
     shipment.cancel(Money(250000), cancelledAt);
     repo.saveBooking(booking);
     repo.saveShipment(shipment);
@@ -462,21 +463,35 @@ void testCancelledShipmentAndRollbackSafety() {
     check(service.findDebitNoteById("DN-CANCEL-1") == nullptr, "no partial DebitNote left");
     check(undoService.pendingCount(Role::NVCT) == 0, "no Undo command pushed on failed commit");
 
-    // Tạo lại bình thường cho lô hàng hủy -> chỉ tính phí hủy.
+    // Tạo lại bình thường cho lô hàng hủy -> gồm phí hủy + phụ phí phát sinh trước hủy (P1-06).
     const DebitNoteOperationResult created =
         service.createDraftDebitNote("NVCT", "DN-CANCEL-1", "SH-CANCEL", "CORR-C2");
     check(created.succeeded(), "cancelled shipment DebitNote created");
     const DebitNote* dn = service.findDebitNoteById("DN-CANCEL-1");
-    check(dn != nullptr && dn->feeItems().size() == 1 &&
-              dn->calculateInitialTotal() == Money(250000),
-          "cancelled shipment only bills cancellation fee");
+    check(dn != nullptr && dn->feeItems().size() == 2 &&
+              dn->calculateInitialTotal() == Money(350000),
+          "cancelled shipment bills cancellation fee plus pre-cancellation surcharges");
 
-    // Kiểm tra EC-17: lỗi ghi AuditLog sau khi commit không làm mất dữ liệu nhưng báo auditLogged == false.
+    // Giả lập lỗi commit khi addAdjustment -> hoàn tác sạch trong RAM và không đăng ký Undo (P0-04).
+    const std::size_t pendingBeforeAdjFail = undoService.pendingCount(Role::NVCT);
+    repo.failNextCommit = true;
+    const DebitNoteOperationResult failedAdj = service.addAdjustment(
+        "NVCT", "DN-CANCEL-1", "ADJ-FAIL-1", "CANCELLATION_FEE", -50000, "Rollback test", "CORR-C2B");
+    check(!failedAdj.succeeded(), "addAdjustment commit failure returns failed result");
+    const DebitNote* dnAfterAdjFail = service.findDebitNoteById("DN-CANCEL-1");
+    check(dnAfterAdjFail != nullptr && dnAfterAdjFail->adjustments().empty(),
+          "no partial AdjustmentNote left on DebitNote after commit failure");
+    check(undoService.pendingCount(Role::NVCT) == pendingBeforeAdjFail,
+          "no Undo command pushed when addAdjustment commit fails");
+
+    // Kiểm tra EC-17 (P1-05): lỗi ghi AuditLog sau khi commit trả succeeded == false, auditLogged == false nhưng dữ liệu đã commit.
     auditLogger.setFailNextAppend(true);
     const DebitNoteOperationResult issuedEc17 =
         service.issueDebitNote("NVCT", "DN-CANCEL-1", "DN-CANCEL-ISSUED", "CORR-C3");
-    check(issuedEc17.succeeded(), "business issue committed even if audit fails");
+    check(!issuedEc17.succeeded(), "EC-17 reports failure when audit log fails");
     check(!issuedEc17.auditLogged(), "auditLogged flag reports EC-17 failure accurately");
+    check(service.findDebitNoteById("DN-CANCEL-ISSUED") != nullptr,
+          "issued DebitNote remains committed even when EC-17 audit logging fails");
 }
 
 } // namespace
