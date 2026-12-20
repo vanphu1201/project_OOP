@@ -193,7 +193,7 @@ int main() {
                     bookingMenu.run(rawRoleCode, std::cin, std::cout);
                 } else if (choice == "3") {
                     logistics::presentation::transport::runTransportMenu(
-                        containerService, scheduleMonitor, std::cin, std::cout);
+                        containerService, scheduleMonitor, rawRoleCode, std::cin, std::cout);
                 } else if (choice == "4") {
                     documentsMenu.run(rawRoleCode, std::cin, std::cout);
                 } else if (choice == "5") {
