@@ -74,15 +74,15 @@ ReadStatus readInt(std::istream& in, std::ostream& out, const char* prompt, int&
 const char* severityLabel(DelaySeverity s) {
     switch (s) {
         case DelaySeverity::OnTime:
-            return "OnTime";
+            return "Dung han";
         case DelaySeverity::MinorDelay:
-            return "MinorDelay";
+            return "Tre nhe";
         case DelaySeverity::ModerateDelay:
-            return "ModerateDelay";
+            return "Tre trung binh";
         case DelaySeverity::SevereDelay:
-            return "SevereDelay";
+            return "Tre nghiem trong";
     }
-    return "Unknown";
+    return "Khong xac dinh";
 }
 
 } // namespace
@@ -100,9 +100,9 @@ void runTransportMenu(ContainerService& containerService,
             << "1. Dang ky hang van chuyen (NVDH)\n"
             << "2. Dang ky tuyen van chuyen (NVDH)\n"
             << "3. Dang ky vo container (NVDH)\n"
-            << "4. Phan bo container cho shipment (NVDH)\n"
+            << "4. Phan bo container cho lo hang (NVDH)\n"
             << "5. Thu hoi container (NVDH)\n"
-            << "6. Them snapshot & xem bao cao cham lich (NVDH/NVCT)\n"
+            << "6. Them ban ghi tien do & xem bao cao cham lich (NVDH/NVCT)\n"
             << "0. Thoat\n"
             << "Chon: ";
 
@@ -119,13 +119,6 @@ void runTransportMenu(ContainerService& containerService,
         if (choice != "1" && choice != "2" && choice != "3" &&
             choice != "4" && choice != "5" && choice != "6") {
             out << "Lua chon khong hop le.\n";
-            continue;
-        }
-
-        // TODO(Dot 3 - P1-07): Xoa chot chan tam thoi nay sau khi chuyen kiem tra quyen
-        // va ghi AuditLog xuong ContainerService.
-        if (choice != "6" && rawRoleCode != "NVDH") {
-            out << "Tu choi: Chi NVDH moi duoc thuc hien thao tac van tai/container.\n";
             continue;
         }
 
@@ -149,8 +142,8 @@ void runTransportMenu(ContainerService& containerService,
                 if (!cleanRouteId.empty()) {
                     routes.push_back(cleanRouteId);
                 }
-                containerService.registerShippingLine(id, name, routes);
-                out << "OK.\n";
+                containerService.registerShippingLine(id, name, routes, rawRoleCode);
+                out << "Thanh cong.\n";
             } else if (choice == "2") {
                 std::string id, name, lineId;
                 int dist = 0;
@@ -178,8 +171,8 @@ void runTransportMenu(ContainerService& containerService,
                 if (!cleanLineId.empty()) {
                     lines.push_back(cleanLineId);
                 }
-                containerService.registerShippingRoute(id, name, dist, lines);
-                out << "OK.\n";
+                containerService.registerShippingRoute(id, name, dist, lines, rawRoleCode);
+                out << "Thanh cong.\n";
             } else if (choice == "3") {
                 std::string id;
                 int oos = 0;
@@ -187,7 +180,8 @@ void runTransportMenu(ContainerService& containerService,
                 if (!readLine(in, id)) {
                     break;
                 }
-                const ReadStatus oosStatus = readInt(in, out, "OutOfService? (0/1): ", oos);
+                const ReadStatus oosStatus =
+                    readInt(in, out, "Ngung khai thac? (0=Khong, 1=Co): ", oos);
                 if (oosStatus == ReadStatus::Eof) {
                     break;
                 }
@@ -198,8 +192,8 @@ void runTransportMenu(ContainerService& containerService,
                     out << "Gia tri nhap khong hop le (chi nhap 0 hoac 1).\n";
                     continue;
                 }
-                containerService.registerContainer(id, oos == 1);
-                out << "OK.\n";
+                containerService.registerContainer(id, oos == 1, rawRoleCode);
+                out << "Thanh cong.\n";
             } else if (choice == "4") {
                 std::string cId, rId, sId;
                 out << "Ma container: ";
@@ -210,11 +204,11 @@ void runTransportMenu(ContainerService& containerService,
                 if (!readLine(in, rId)) {
                     break;
                 }
-                out << "Ma shipment: ";
+                out << "Ma lo hang (shipment): ";
                 if (!readLine(in, sId)) {
                     break;
                 }
-                containerService.allocateContainer(cId, rId, sId);
+                containerService.allocateContainer(cId, rId, sId, rawRoleCode);
                 out << "Da phan bo.\n";
             } else if (choice == "5") {
                 std::string cId, expectedShip;
@@ -222,28 +216,28 @@ void runTransportMenu(ContainerService& containerService,
                 if (!readLine(in, cId)) {
                     break;
                 }
-                out << "Expected shipmentId (co the de trong): ";
+                out << "Ma lo hang mong doi (co the de trong): ";
                 if (!readLine(in, expectedShip)) {
                     break;
                 }
-                containerService.releaseContainer(cId, expectedShip);
+                containerService.releaseContainer(cId, expectedShip, rawRoleCode);
                 out << "Da thu hoi.\n";
             } else if (choice == "6") {
                 ShipmentScheduleSnapshot snap;
-                out << "Shipment ID: ";
+                out << "Ma lo hang (shipment): ";
                 if (!readLine(in, snap.shipmentId)) {
                     break;
                 }
-                out << "Container ID: ";
+                out << "Ma container: ";
                 if (!readLine(in, snap.containerId)) {
                     break;
                 }
-                out << "Route ID: ";
+                out << "Ma tuyen: ";
                 if (!readLine(in, snap.shippingRouteId)) {
                     break;
                 }
                 const ReadStatus plannedStatus =
-                    readInt(in, out, "Planned hours: ", snap.plannedDurationHours);
+                    readInt(in, out, "Thoi gian du kien (gio): ", snap.plannedDurationHours);
                 if (plannedStatus == ReadStatus::Eof) {
                     break;
                 }
@@ -251,22 +245,26 @@ void runTransportMenu(ContainerService& containerService,
                     continue;
                 }
                 const ReadStatus elapsedStatus =
-                    readInt(in, out, "Actual/Elapsed hours: ", snap.actualOrElapsedHours);
+                    readInt(in, out, "Thoi gian thuc te/da troi qua (gio): ",
+                            snap.actualOrElapsedHours);
                 if (elapsedStatus == ReadStatus::Eof) {
                     break;
                 }
                 if (elapsedStatus == ReadStatus::Invalid) {
                     continue;
                 }
+
+                // Kiểm tra hợp lệ trước khi lưu vào danh sách snapshots
+                (void)monitor.evaluate(snap);
                 snapshots.push_back(snap);
 
                 DelaySummaryReport report = monitor.buildSummary(snapshots);
                 out << "Tong: " << report.totalMonitored
                     << " | Tre: " << report.delayedCount
-                    << " | Max tre (h): " << report.maxDelayHours
-                    << " | TB tre (h): " << report.averageDelayHoursAmongDelayed << "\n";
+                    << " | Tre toi da (gio): " << report.maxDelayHours
+                    << " | Trung binh tre (gio): " << report.averageDelayHoursAmongDelayed << "\n";
                 for (const auto& w : report.warnings) {
-                    out << " - " << w.shipmentId << ": delay=" << w.delayHours
+                    out << " - " << w.shipmentId << ": tre=" << w.delayHours
                         << "h (" << severityLabel(w.severity) << ")\n";
                 }
             }
