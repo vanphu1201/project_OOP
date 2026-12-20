@@ -103,6 +103,17 @@ public:
     const DebitNote* findDebitNoteById(const std::string& debitNoteId) const;
     std::vector<const DebitNote*> findDebitNotesByShipmentId(const std::string& shipmentId) const;
 
+    // Tra cứu có kiểm tra phân quyền và ghi AuditLog khi bị từ chối (dùng cho tầng Presentation).
+    const DebitNote* findDebitNoteById(const std::string& rawRoleCode,
+                                       const std::string& debitNoteId,
+                                       const std::string& correlationId,
+                                       std::string* errorOut = nullptr);
+    std::vector<const DebitNote*> findDebitNotesByShipmentId(
+        const std::string& rawRoleCode,
+        const std::string& shipmentId,
+        const std::string& correlationId,
+        std::string* errorOut = nullptr);
+
 private:
     IDataRepository& repository_;
     const IClock& clock_;
