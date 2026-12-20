@@ -14,6 +14,7 @@
 #include "domain/customer/CustomerOperationStatus.h"
 #include "domain/documents/DebitNote.h"
 #include "domain/fees/Money.h"
+#include "domain/interfaces/IAuditLogger.h"
 #include "domain/interfaces/IDataRepository.h"
 #include "domain/transport/Container.h"
 #include "fakes/FakeAuditLogger.h"
@@ -49,6 +50,7 @@ using logistics::DebitNote;
 using logistics::DebitNoteFeeItem;
 using logistics::FakeAuditLogger;
 using logistics::FakeClock;
+using logistics::IAuditLogger;
 using logistics::IDataRepository;
 using logistics::Money;
 using logistics::Shipment;
@@ -76,6 +78,9 @@ static_assert(
 // cô lập khỏi lỗi biên dịch hiện tại ở src/domain/fees/Tariff.cpp khi link FakeDataRepository.
 class LocalQueryRepo final : public IDataRepository {
 public:
+    void resetDebitNoteScanCount() noexcept { debitNoteScanCount_ = 0; }
+    std::size_t debitNoteScanCount() const noexcept { return debitNoteScanCount_; }
+
     void beginTransaction() override { inTransaction_ = true; }
     void commit() override { inTransaction_ = false; }
     void rollback() override { inTransaction_ = false; }
@@ -159,6 +164,7 @@ public:
         return debitNotes_.find(id) != debitNotes_.end();
     }
     std::vector<const DebitNote*> getAllDebitNotes() const override {
+        ++debitNoteScanCount_;
         return collectAll(debitNotes_);
     }
     void addDebitNote(std::unique_ptr<DebitNote> dn) override {
@@ -217,6 +223,7 @@ private:
     }
 
     bool inTransaction_ = false;
+    mutable std::size_t debitNoteScanCount_ = 0;
     std::unordered_map<std::string, std::unique_ptr<Customer>> customers_;
     std::unordered_map<std::string, std::unique_ptr<Booking>> bookings_;
     std::unordered_map<std::string, std::unique_ptr<Shipment>> shipments_;
@@ -727,6 +734,82 @@ void testDataInconsistencyScenariosEc15Ec16() {
     }
 }
 
+class ThrowingQueryAuditLogger final : public IAuditLogger {
+public:
+    bool append(const AuditLogEntry&) override {
+        throw std::runtime_error("Simulated query audit logger failure");
+    }
+    std::vector<AuditLogEntry> readAll() const override { return {}; }
+    std::vector<AuditLogEntry> findByCorrelationId(const std::string&) const override { return {}; }
+    std::vector<AuditLogEntry> findByObjectId(const std::string&) const override { return {}; }
+};
+
+void testThrowingAuditLoggerAndOpt03QueryBehavior() {
+    // 1. DRY-03/P2-NEW-03: recordFailure() ném ngoại lệ không được văng khỏi CustomerOperationQueryService.
+    {
+        LocalQueryRepo repo;
+        repo.saveCustomer(Customer("CUST-001", "Nguyen Van A", "0912345678"));
+        FakeClock clock(DateTime(2026, 12, 20, 12, 0, 0));
+        ThrowingQueryAuditLogger logger;
+        AuditLog auditLog(clock, logger);
+        CustomerOperationQueryService service(repo, auditLog);
+
+        const CustomerOperationQueryResult unauth =
+            service.queryByCustomerId("GUEST", "CUST-001", std::nullopt, "CORR-Q-THROW-1");
+        check(unauth.getStatus() == CustomerOperationQueryStatus::Unauthorized &&
+                  unauth.getMessage().has_value() &&
+                  unauth.getMessage()->find("audit logging failed - EC-17") != std::string::npos,
+              "DRY-03/P2-NEW-03: Unauthorized catches throwing AuditLogger cleanly");
+
+        const CustomerOperationQueryResult badFilterStr =
+            service.queryByCustomerId("NVDH", "CUST-001", std::string_view("BadStatus"), "CORR-Q-THROW-2");
+        check(badFilterStr.getStatus() == CustomerOperationQueryStatus::InvalidFilterStatus &&
+                  badFilterStr.getMessage().has_value() &&
+                  badFilterStr.getMessage()->find("audit logging failed - EC-17") != std::string::npos,
+              "DRY-03/P2-NEW-03: InvalidFilterStatus (string) catches throwing AuditLogger cleanly");
+
+        const CustomerOperationQueryResult badFilterEnum = service.queryByCustomerId(
+            "NVCT", "CUST-001", static_cast<CustomerOperationStatus>(99), "CORR-Q-THROW-3");
+        check(badFilterEnum.getStatus() == CustomerOperationQueryStatus::InvalidFilterStatus &&
+                  badFilterEnum.getMessage().has_value() &&
+                  badFilterEnum.getMessage()->find("audit logging failed - EC-17") != std::string::npos,
+              "DRY-03/P2-NEW-03: InvalidFilterStatus (enum) catches throwing AuditLogger cleanly");
+    }
+
+    // 2. OPT-03: Khách hàng chưa có nghiệp vụ thoát sớm không quét getAllDebitNotes();
+    //    đồng thời lọc theo statusFilter vẫn phát hiện DataInconsistency trên nghiệp vụ không khớp bộ lọc.
+    {
+        LocalQueryRepo repo;
+        const DateTime d(2026, 12, 10, 8, 0, 0);
+        repo.saveCustomer(Customer("CUST-EMPTY", "Khach Rong", "0900000001"));
+        repo.saveCustomer(Customer("CUST-MIXED", "Khach Co Loi", "0900000002"));
+        repo.addDebitNote(makeIssuedDebitNote("DN-D-OTHER", "DN-I-OTHER", "BK-OTHER-999"));
+
+        FakeClock clock(DateTime(2026, 12, 20, 12, 10, 0));
+        FakeAuditLogger logger;
+        AuditLog auditLog(clock, logger);
+        CustomerOperationQueryService service(repo, auditLog);
+
+        repo.resetDebitNoteScanCount();
+        const CustomerOperationQueryResult emptyRes =
+            service.queryByCustomerId("NVCT", "CUST-EMPTY");
+        check(emptyRes.getStatus() == CustomerOperationQueryStatus::EmptyOperations &&
+                  emptyRes.getCustomerProfile().has_value() &&
+                  emptyRes.getCustomerProfile()->getCustomerId() == "CUST-EMPTY",
+              "OPT-03: customer with 0 operations returns EmptyOperations with profile");
+        check(repo.debitNoteScanCount() == 0,
+              "OPT-03: customer with 0 operations skips scanning getAllDebitNotes()");
+
+        // Thêm 1 nghiệp vụ InProgress bị thiếu Shipment cho CUST-MIXED; dù lọc theo Completed vẫn phải báo DataInconsistency.
+        repo.saveBooking(makeBooking("BK-BROKEN-IP", "CUST-MIXED", d));
+        repo.saveCustomerOperation(CustomerOperation("CUST-MIXED", "BK-BROKEN-IP"));
+        const CustomerOperationQueryResult filteredInconsistent =
+            service.queryByCustomerId("NVDH", "CUST-MIXED", CustomerOperationStatus::Completed);
+        check(filteredInconsistent.getStatus() == CustomerOperationQueryStatus::DataInconsistency,
+              "OPT-03: filtered query still detects DataInconsistency on non-matching operation");
+    }
+}
+
 } // namespace
 
 int main() {
@@ -735,6 +818,7 @@ int main() {
     testCustomerNotFoundVsEmptyOperations();
     testFoundLatestShipmentStatusContainerReleasedAndFiltering();
     testDataInconsistencyScenariosEc15Ec16();
+    testThrowingAuditLoggerAndOpt03QueryBehavior();
 
     if (g_failedChecks != 0) {
         std::cerr << "CustomerOperationQueryServiceTest failed with " << g_failedChecks

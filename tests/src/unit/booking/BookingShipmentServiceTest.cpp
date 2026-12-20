@@ -28,6 +28,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <limits>
+#include <locale>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -108,6 +109,8 @@ public:
     void setSimulateExistingOperationInTx(bool shouldSimulate) noexcept {
         simulateExistingOperationInTx_ = shouldSimulate;
     }
+    void resetDebitNoteScanCount() noexcept { debitNoteScanCount_ = 0; }
+    std::size_t debitNoteScanCount() const noexcept { return debitNoteScanCount_; }
 
     void beginTransaction() override {
         if (inTransaction_) {
@@ -248,6 +251,7 @@ public:
         return debitNotes_.find(id) != debitNotes_.end();
     }
     std::vector<const DebitNote*> getAllDebitNotes() const override {
+        ++debitNoteScanCount_;
         return collectAll(debitNotes_);
     }
     void addDebitNote(std::unique_ptr<DebitNote> debitNote) override {
@@ -386,6 +390,7 @@ private:
     bool failOnCommit_ = false;
     bool failOnSaveShipment_ = false;
     bool simulateExistingOperationInTx_ = false;
+    mutable std::size_t debitNoteScanCount_ = 0;
 
     std::unordered_map<std::string, std::unique_ptr<Customer>> customers_;
     std::unordered_map<std::string, std::unique_ptr<Booking>> bookings_;
@@ -1082,6 +1087,8 @@ void testPostCommitAuditExceptionHandling() {
                   std::optional<std::string>("CONT-01") &&
               repo.findContainerById("CONT-01")->isInUse(),
           "P1-14: assignContainer data remains committed in repository");
+    check(undoService.pendingCount(Role::NVDH) == 1,
+          "DRY-01: assignContainer still registers UndoCommand independently of post-commit AuditLog exception");
 
     // 8c. recordSurcharge: append() ném std::runtime_error sau commit().
     logger.setThrowOnNextAppend(true);
@@ -1093,6 +1100,8 @@ void testPostCommitAuditExceptionHandling() {
           "P1-14: recordSurcharge catches post-commit audit exception and returns AuditLogFailed");
     check(repo.findShipmentById("BKG-0001")->getSurcharges().size() == 1,
           "P1-14: recordSurcharge data remains committed in repository");
+    check(undoService.pendingCount(Role::NVDH) == 2,
+          "DRY-01: recordSurcharge still registers UndoCommand independently of post-commit AuditLog exception");
 
     // 8d. advanceShipmentStatus: append() ném std::runtime_error sau commit().
     clock.advanceHours(2);
@@ -1182,6 +1191,113 @@ void testCargoTotalOverflowRejectedCleanly() {
           "P1-14: cancelBookingAndShipment must not crash in snapshotBooking on legacy overflowing Booking");
 }
 
+// Facet chèn dấu phẩy phân cách nghìn (vd. 1000 -> "1,000") để kiểm thử OPT-01/P2-NEW-01 độc lập OS.
+class CommaGroupingFacet final : public std::numpunct<char> {
+protected:
+    char do_thousands_sep() const override { return ','; }
+    std::string do_grouping() const override { return "\3"; }
+};
+
+struct GlobalLocaleGuard {
+    std::locale previous;
+    explicit GlobalLocaleGuard(const std::locale& next) : previous(std::locale::global(next)) {}
+    ~GlobalLocaleGuard() { std::locale::global(previous); }
+};
+
+// 10. OPT-01 & OPT-02 (P2-NEW-01): Tự sinh mã >= 1000 bất biến locale và chỉ quét getAllDebitNotes() 1 lần.
+void testGeneratedIdLocaleIndependenceAndSingleDebitNoteScan() {
+    LocalBookingRepo repo;
+    seedBaseMasterData(repo);
+
+    FakeClock clock(DateTime(2026, 12, 20, 8, 0, 0));
+    FakeAuditLogger logger;
+    AuditLog auditLog(clock, logger);
+    BookingShipmentService service(repo, clock, auditLog);
+
+    const DateTime cutOff(2026, 12, 25, 17, 0, 0);
+    // Đặt sẵn BKG-0999 để lượt tạo kế tiếp bước qua ranh giới 1000.
+    repo.saveBooking(Booking("BKG-0999", "CUST-01", "LINE-01", "ROUTE-01",
+                             clock.now(), cutOff, {CargoItem("Gao", Money(100000))}));
+    repo.saveShipment(Shipment("BKG-0999", "LINE-01", "ROUTE-01", clock.now()));
+
+    {
+        GlobalLocaleGuard localeGuard(std::locale(std::locale::classic(), new CommaGroupingFacet()));
+
+        repo.resetDebitNoteScanCount();
+        const BookingShipmentResult res1000 = service.createBookingAndShipment(
+            "NVDH", "CUST-01", "LINE-01", "ROUTE-01", cutOff, sampleCargoItems(), "CORR-LOCALE-1000");
+        check(res1000.succeeded() && res1000.bookingId() == std::optional<std::string>("BKG-1000"),
+              "OPT-01/P2-NEW-01: ID at 1000 must be 'BKG-1000' without locale thousands separator");
+        check(repo.debitNoteScanCount() == 1,
+              "OPT-02: generateUniqueBookingShipmentId must call getAllDebitNotes() only once");
+
+        repo.resetDebitNoteScanCount();
+        const BookingShipmentResult res1001 = service.createBookingAndShipment(
+            "NVDH", "CUST-01", "LINE-01", "ROUTE-01", cutOff, sampleCargoItems(), "CORR-LOCALE-1001");
+        check(res1001.succeeded() && res1001.bookingId() == std::optional<std::string>("BKG-1001"),
+              "OPT-01/P2-NEW-01: subsequent ID must advance cleanly to 'BKG-1001'");
+        check(repo.debitNoteScanCount() == 1,
+              "OPT-02: subsequent create must still call getAllDebitNotes() only once");
+    }
+}
+
+// 11. DRY-02 (P2-NEW-04): Phát hiện lệch cặp Booking-Shipment (Cancelled hoặc shippingLineId/routeId).
+void testBookingShipmentPairConsistencyChecks() {
+    LocalBookingRepo repo;
+    seedBaseMasterData(repo);
+
+    FakeClock clock(DateTime(2026, 12, 20, 8, 0, 0));
+    FakeAuditLogger logger;
+    AuditLog auditLog(clock, logger);
+    BookingShipmentService service(repo, clock, auditLog);
+
+    const DateTime cutOff(2026, 12, 25, 17, 0, 0);
+
+    // 11a. Booking đã Cancelled nhưng Shipment vẫn BookingIssued -> mọi thao tác & find phải trả DataInconsistency.
+    Booking cancelledBooking("BKG-MIS-STATUS", "CUST-01", "LINE-01", "ROUTE-01",
+                             clock.now(), cutOff, sampleCargoItems());
+    cancelledBooking.cancel();
+    repo.saveBooking(cancelledBooking);
+    repo.saveShipment(Shipment("BKG-MIS-STATUS", "LINE-01", "ROUTE-01", clock.now()));
+
+    check(service.assignContainer("NVDH", "BKG-MIS-STATUS", "CONT-01").status() ==
+              BookingShipmentStatus::DataInconsistency,
+          "DRY-02/P2-NEW-04: assignContainer rejects Booking(Cancelled) + Shipment(BookingIssued)");
+    check(service.advanceShipmentStatus("NVDH", "BKG-MIS-STATUS", ShipmentStatus::InTransit).status() ==
+              BookingShipmentStatus::DataInconsistency,
+          "DRY-02/P2-NEW-04: advanceShipmentStatus rejects Booking(Cancelled) + Shipment(BookingIssued)");
+    check(service.recordSurcharge("NVDH", "BKG-MIS-STATUS", SurchargeType::THC, Money(100000)).status() ==
+              BookingShipmentStatus::DataInconsistency,
+          "DRY-02/P2-NEW-04: recordSurcharge rejects Booking(Cancelled) + Shipment(BookingIssued)");
+    check(service.cancelBookingAndShipment("NVDH", "BKG-MIS-STATUS", Money(100000)).status() ==
+              BookingShipmentStatus::DataInconsistency,
+          "DRY-02/P2-NEW-04: cancelBookingAndShipment rejects mismatched Cancelled status pair");
+    check(service.findBookingAndShipment("NVCT", "BKG-MIS-STATUS").status() ==
+              BookingShipmentStatus::DataInconsistency,
+          "DRY-02/P2-NEW-04: findBookingAndShipment reports DataInconsistency on status mismatch");
+
+    // 11b. Lệch shippingLineId/routeId giữa Booking và Shipment -> DataInconsistency.
+    repo.saveBooking(Booking("BKG-MIS-META", "CUST-01", "LINE-01", "ROUTE-01",
+                             clock.now(), cutOff, sampleCargoItems()));
+    repo.saveShipment(Shipment("BKG-MIS-META", "LINE-02", "ROUTE-02", clock.now()));
+
+    check(service.assignContainer("NVDH", "BKG-MIS-META", "CONT-01").status() ==
+              BookingShipmentStatus::DataInconsistency,
+          "DRY-02/P2-NEW-04: assignContainer rejects Booking/Shipment line-route mismatch");
+    check(service.advanceShipmentStatus("NVDH", "BKG-MIS-META", ShipmentStatus::InTransit).status() ==
+              BookingShipmentStatus::DataInconsistency,
+          "DRY-02/P2-NEW-04: advanceShipmentStatus rejects Booking/Shipment line-route mismatch");
+    check(service.recordSurcharge("NVDH", "BKG-MIS-META", SurchargeType::THC, Money(100000)).status() ==
+              BookingShipmentStatus::DataInconsistency,
+          "DRY-02/P2-NEW-04: recordSurcharge rejects Booking/Shipment line-route mismatch");
+    check(service.cancelBookingAndShipment("NVDH", "BKG-MIS-META", Money(100000)).status() ==
+              BookingShipmentStatus::DataInconsistency,
+          "DRY-02/P2-NEW-04: cancelBookingAndShipment rejects Booking/Shipment line-route mismatch");
+    check(service.findBookingAndShipment("NVDH", "BKG-MIS-META").status() ==
+              BookingShipmentStatus::DataInconsistency,
+          "DRY-02/P2-NEW-04: findBookingAndShipment reports DataInconsistency on metadata mismatch");
+}
+
 } // namespace
 
 int main() {
@@ -1194,6 +1310,8 @@ int main() {
     testTransactionScopeRollbackOnFailure();
     testPostCommitAuditExceptionHandling();
     testCargoTotalOverflowRejectedCleanly();
+    testGeneratedIdLocaleIndependenceAndSingleDebitNoteScan();
+    testBookingShipmentPairConsistencyChecks();
 
     if (gFailures > 0) {
         std::cerr << "BookingShipmentServiceTest FAILED with " << gFailures << " failure(s).\n";

@@ -24,9 +24,6 @@ function(logistics_add_booking_service_test target_name source_file)
         ${source_file}
         ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/audit/AuditLog.cpp
         ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/audit/AuditLogEntry.cpp
-        ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/customer/Customer.cpp
-        ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/customer/CustomerOperation.cpp
-        ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/customer/CustomerOperationService.cpp
         ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/documents/AdjustmentNote.cpp
         ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/documents/DebitNote.cpp
         ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/transport/Container.cpp
@@ -39,7 +36,19 @@ function(logistics_add_booking_service_test target_name source_file)
         ${CMAKE_CURRENT_LIST_DIR}/../../../src/fakes/FakeAuditLogger.cpp
         ${CMAKE_CURRENT_LIST_DIR}/../../../src/fakes/FakeClock.cpp
     )
-    target_link_libraries(${target_name} PRIVATE logistics_domain_booking)
+    if(TARGET logistics_domain_customer)
+        target_link_libraries(${target_name} PRIVATE
+            logistics_domain_booking
+            logistics_domain_customer
+        )
+    else()
+        target_sources(${target_name} PRIVATE
+            ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/customer/Customer.cpp
+            ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/customer/CustomerOperation.cpp
+            ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/customer/CustomerOperationService.cpp
+        )
+        target_link_libraries(${target_name} PRIVATE logistics_domain_booking)
+    endif()
     target_include_directories(${target_name} PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}/../../../../include
         ${CMAKE_CURRENT_LIST_DIR}/../../../include
@@ -93,9 +102,6 @@ function(logistics_add_booking_menu_test target_name source_file)
         ${source_file}
         ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/audit/AuditLog.cpp
         ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/audit/AuditLogEntry.cpp
-        ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/customer/Customer.cpp
-        ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/customer/CustomerOperation.cpp
-        ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/customer/CustomerOperationService.cpp
         ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/documents/AdjustmentNote.cpp
         ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/documents/DebitNote.cpp
         ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/transport/Container.cpp
@@ -115,6 +121,15 @@ function(logistics_add_booking_menu_test target_name source_file)
             ${CMAKE_CURRENT_LIST_DIR}/../../../../src/presentation/booking/BookingMenu.cpp
         )
         target_link_libraries(${target_name} PRIVATE logistics_domain_booking)
+    endif()
+    if(TARGET logistics_domain_customer)
+        target_link_libraries(${target_name} PRIVATE logistics_domain_customer)
+    else()
+        target_sources(${target_name} PRIVATE
+            ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/customer/Customer.cpp
+            ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/customer/CustomerOperation.cpp
+            ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/customer/CustomerOperationService.cpp
+        )
     endif()
     target_include_directories(${target_name} PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}/../../../../include

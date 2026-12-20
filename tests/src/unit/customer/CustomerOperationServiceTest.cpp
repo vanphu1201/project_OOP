@@ -12,6 +12,7 @@
 #include "domain/customer/CustomerOperationStatus.h"
 #include "domain/documents/DebitNote.h"
 #include "domain/fees/Money.h"
+#include "domain/interfaces/IAuditLogger.h"
 #include "domain/interfaces/IDataRepository.h"
 #include "fakes/FakeAuditLogger.h"
 #include "fakes/FakeClock.h"
@@ -31,6 +32,7 @@ namespace {
 
 using logistics::AuditActionKind;
 using logistics::AuditLog;
+using logistics::AuditLogEntry;
 using logistics::Booking;
 using logistics::CargoItem;
 using logistics::Container;
@@ -45,6 +47,7 @@ using logistics::DebitNote;
 using logistics::DebitNoteFeeItem;
 using logistics::FakeAuditLogger;
 using logistics::FakeClock;
+using logistics::IAuditLogger;
 using logistics::IDataRepository;
 using logistics::Money;
 using logistics::Shipment;
@@ -599,6 +602,46 @@ void testInconsistencyDraftDebitNoteAndTerminalImmutability() {
     }
 }
 
+class ThrowingOpAuditLogger final : public IAuditLogger {
+public:
+    bool append(const AuditLogEntry&) override {
+        throw std::runtime_error("Simulated operation audit logger failure");
+    }
+    std::vector<AuditLogEntry> readAll() const override { return {}; }
+    std::vector<AuditLogEntry> findByCorrelationId(const std::string&) const override { return {}; }
+    std::vector<AuditLogEntry> findByObjectId(const std::string&) const override { return {}; }
+};
+
+void testThrowingAuditLoggerOnPreconditionRejections() {
+    LocalOperationRepo repo;
+    FakeClock clock(DateTime(2026, 12, 20, 10, 45, 0));
+    ThrowingOpAuditLogger logger;
+    AuditLog auditLog(clock, logger);
+    CustomerOperationService service(repo, auditLog);
+
+    // DRY-03/P2-NEW-03: recordFailure() ném ngoại lệ không được văng ra khỏi Service.
+    const CustomerOperationSyncResult unauth =
+        service.recordOnBookingCreated("NVCT", "CUST-001", "BK-001", "CORR-THROW-1");
+    check(!unauth.succeeded() &&
+              unauth.status() == CustomerOperationSyncStatus::Unauthorized &&
+              unauth.message().find("audit logging failed - EC-17") != std::string::npos,
+          "DRY-03/P2-NEW-03: recordOnBookingCreated catches throwing AuditLogger on Unauthorized");
+
+    const CustomerOperationSyncResult noTxCancel =
+        service.updateOnBookingCancelled("NVDH", "BK-001", "CORR-THROW-2");
+    check(!noTxCancel.succeeded() &&
+              noTxCancel.status() == CustomerOperationSyncStatus::NoActiveTransaction &&
+              noTxCancel.message().find("audit logging failed - EC-17") != std::string::npos,
+          "DRY-03/P2-NEW-03: updateOnBookingCancelled catches throwing AuditLogger on NoActiveTransaction");
+
+    const CustomerOperationSyncResult noTxIssue =
+        service.updateOnDebitNoteIssued("NVCT", "BK-001", "DN-001", "CORR-THROW-3");
+    check(!noTxIssue.succeeded() &&
+              noTxIssue.status() == CustomerOperationSyncStatus::NoActiveTransaction &&
+              noTxIssue.message().find("audit logging failed - EC-17") != std::string::npos,
+          "DRY-03/P2-NEW-03: updateOnDebitNoteIssued catches throwing AuditLogger on NoActiveTransaction");
+}
+
 } // namespace
 
 int main() {
@@ -606,6 +649,7 @@ int main() {
     testCancelledLifecycleAndOuterRollback();
     testPreconditionRejectionsRoleAndNoTransaction();
     testInconsistencyDraftDebitNoteAndTerminalImmutability();
+    testThrowingAuditLoggerOnPreconditionRejections();
 
     if (g_failedChecks != 0) {
         std::cerr << "CustomerOperationServiceTest failed with " << g_failedChecks

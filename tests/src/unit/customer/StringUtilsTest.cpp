@@ -1,7 +1,9 @@
 #include "domain/common/StringUtils.h"
 
+#include <cstdint>
 #include <cstdlib>
 #include <iostream>
+#include <limits>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -14,6 +16,8 @@ using logistics::text::requireIdentifier;
 using logistics::text::requireNonBlank;
 using logistics::text::trimAscii;
 using logistics::text::trimToOptional;
+using logistics::text::tryNormalizeIdentifier;
+using logistics::text::tryParseStrictInt64;
 
 // Kiểm tra constexpr ở mức biên dịch cho đủ 6 ký tự khoảng trắng ASCII và ký tự không phải khoảng trắng.
 static_assert(isAsciiWhitespace(' '), "' ' must be ASCII whitespace");
@@ -141,11 +145,56 @@ void testRequireNonBlankAndIdentifier() {
           "requireIdentifier handles embedded NUL without UB");
 }
 
+void testTryNormalizeIdentifierAndStrictInt64() {
+    // DRY-03: tryNormalizeIdentifier
+    check(tryNormalizeIdentifier(" \t\f\vBKG-0001\r\n ") == std::optional<std::string>("BKG-0001"),
+          "tryNormalizeIdentifier trims surrounding ASCII whitespace");
+    check(!tryNormalizeIdentifier("").has_value(), "tryNormalizeIdentifier rejects empty");
+    check(!tryNormalizeIdentifier(" \t\r\n\f\v").has_value(),
+          "tryNormalizeIdentifier rejects blank");
+    check(!tryNormalizeIdentifier("BKG 0001").has_value(),
+          "tryNormalizeIdentifier rejects internal space");
+    check(!tryNormalizeIdentifier("BKG\t0001").has_value(),
+          "tryNormalizeIdentifier rejects internal tab");
+
+    // DRY-03: tryParseStrictInt64 bằng std::from_chars (độc lập locale, an toàn tràn số)
+    check(tryParseStrictInt64("0") == std::optional<std::int64_t>(0),
+          "tryParseStrictInt64 parses 0");
+    check(tryParseStrictInt64("-0") == std::optional<std::int64_t>(0),
+          "tryParseStrictInt64 parses -0");
+    check(tryParseStrictInt64("42") == std::optional<std::int64_t>(42),
+          "tryParseStrictInt64 parses positive int");
+    check(tryParseStrictInt64("-42") == std::optional<std::int64_t>(-42),
+          "tryParseStrictInt64 parses negative int");
+    check(tryParseStrictInt64("9223372036854775807") ==
+              std::optional<std::int64_t>(std::numeric_limits<std::int64_t>::max()),
+          "tryParseStrictInt64 parses INT64_MAX");
+    check(tryParseStrictInt64("-9223372036854775808") ==
+              std::optional<std::int64_t>(std::numeric_limits<std::int64_t>::min()),
+          "tryParseStrictInt64 parses INT64_MIN");
+
+    check(!tryParseStrictInt64("").has_value(), "tryParseStrictInt64 rejects empty");
+    check(!tryParseStrictInt64("-").has_value(), "tryParseStrictInt64 rejects standalone minus");
+    check(!tryParseStrictInt64("+100").has_value(), "tryParseStrictInt64 rejects leading plus");
+    check(!tryParseStrictInt64(" 100").has_value(), "tryParseStrictInt64 rejects leading space");
+    check(!tryParseStrictInt64("100 ").has_value(), "tryParseStrictInt64 rejects trailing space");
+    check(!tryParseStrictInt64("12abc").has_value(), "tryParseStrictInt64 rejects trailing text");
+    check(!tryParseStrictInt64("1,000").has_value(), "tryParseStrictInt64 rejects grouping comma");
+    check(!tryParseStrictInt64("9223372036854775808").has_value(),
+          "tryParseStrictInt64 rejects INT64_MAX + 1 overflow");
+    check(!tryParseStrictInt64("-9223372036854775809").has_value(),
+          "tryParseStrictInt64 rejects INT64_MIN - 1 underflow");
+    const std::string_view intWithNul("12\0" "3", 4);
+    check(!tryParseStrictInt64(intWithNul).has_value(),
+          "tryParseStrictInt64 rejects embedded NUL");
+}
+
 } // namespace
 
 int main() {
     testTrimAsciiAndOptional();
     testRequireNonBlankAndIdentifier();
+    testTryNormalizeIdentifierAndStrictInt64();
 
     if (g_failedChecks != 0) {
         std::cerr << "StringUtilsTest failed with " << g_failedChecks << " error(s).\n";
