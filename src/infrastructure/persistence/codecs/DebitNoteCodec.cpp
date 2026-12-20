@@ -3,13 +3,25 @@
 #include "domain/common/DateTime.h"
 #include "domain/fees/Money.h"
 
+#include <cctype>
 #include <cstdint>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
 
 namespace logistics {
 
@@ -21,11 +33,11 @@ std::string escapeField(std::string_view raw) {
     for (char ch : raw) {
         switch (ch) {
             case '\\': out += "\\\\"; break;
-            case '|':  out += "\\p"; break;
-            case ';':  out += "\\s"; break;
-            case ',':  out += "\\c"; break;
-            case '\n': out += "\\n"; break;
-            case '\r': out += "\\r"; break;
+            case '|':  out += "\\|";  break;
+            case ';':  out += "\\;";  break;
+            case ',':  out += "\\,";  break;
+            case '\n': out += "\\n";  break;
+            case '\r': out += "\\r";  break;
             default:   out.push_back(ch); break;
         }
     }
@@ -43,9 +55,9 @@ std::string unescapeField(std::string_view encoded) {
             ++i;
             switch (encoded[i]) {
                 case '\\': out.push_back('\\'); break;
-                case 'p':  out.push_back('|'); break;
-                case 's':  out.push_back(';'); break;
-                case 'c':  out.push_back(','); break;
+                case '|':  out.push_back('|');  break;
+                case ';':  out.push_back(';');  break;
+                case ',':  out.push_back(',');  break;
                 case 'n':  out.push_back('\n'); break;
                 case 'r':  out.push_back('\r'); break;
                 default:
@@ -58,22 +70,37 @@ std::string unescapeField(std::string_view encoded) {
     return out;
 }
 
-std::vector<std::string_view> splitRaw(std::string_view text, char delimiter) {
-    std::vector<std::string_view> parts;
-    std::size_t start = 0;
-    for (std::size_t i = 0; i < text.size(); ++i) {
-        if (text[i] == delimiter) {
-            parts.push_back(text.substr(start, i - start));
-            start = i + 1;
+std::vector<std::string> splitEscaped(std::string_view text, char delimiter) {
+    std::vector<std::string> parts;
+    std::string current;
+    bool escaped = false;
+    for (char ch : text) {
+        if (escaped) {
+            current.push_back('\\');
+            current.push_back(ch);
+            escaped = false;
+        } else if (ch == '\\') {
+            escaped = true;
+        } else if (ch == delimiter) {
+            parts.push_back(std::move(current));
+            current.clear();
+        } else {
+            current.push_back(ch);
         }
     }
-    parts.push_back(text.substr(start));
+    if (escaped) {
+        throw std::invalid_argument("DebitNoteCodec: trailing backslash in record");
+    }
+    parts.push_back(std::move(current));
     return parts;
 }
 
 std::int64_t parseInt64Strict(std::string_view raw, const char* fieldName) {
     if (raw.empty()) {
         throw std::invalid_argument(std::string("DebitNoteCodec: empty integer field ") + fieldName);
+    }
+    if (std::isspace(static_cast<unsigned char>(raw.front())) != 0 || raw.front() == '+') {
+        throw std::invalid_argument(std::string("DebitNoteCodec: invalid prefix in ") + fieldName);
     }
     std::string s(raw);
     std::size_t pos = 0;
@@ -89,11 +116,22 @@ std::int64_t parseInt64Strict(std::string_view raw, const char* fieldName) {
     return static_cast<std::int64_t>(val);
 }
 
-std::string stripCr(std::string_view line) {
+std::string stripCrAndBom(std::string_view line) {
+    if (line.size() >= 3 &&
+        static_cast<unsigned char>(line[0]) == 0xEF &&
+        static_cast<unsigned char>(line[1]) == 0xBB &&
+        static_cast<unsigned char>(line[2]) == 0xBF) {
+        line.remove_prefix(3);
+    }
     if (!line.empty() && line.back() == '\r') {
         line.remove_suffix(1);
     }
     return std::string(line);
+}
+
+void removeTempQuietly(const std::filesystem::path& tempPath) noexcept {
+    std::error_code ec;
+    std::filesystem::remove(tempPath, ec);
 }
 
 } // namespace
@@ -131,8 +169,8 @@ std::string DebitNoteCodec::serializeLine(const DebitNote& debitNote) {
 }
 
 std::unique_ptr<DebitNote> DebitNoteCodec::deserializeLine(std::string_view line) {
-    const std::string cleaned = stripCr(line);
-    const auto fields = splitRaw(cleaned, '|');
+    const std::string cleaned = stripCrAndBom(line);
+    const auto fields = splitEscaped(cleaned, '|');
     if (fields.size() != 8) {
         throw std::invalid_argument("DebitNoteCodec: expected 8 pipe-delimited fields");
     }
@@ -143,16 +181,16 @@ std::unique_ptr<DebitNote> DebitNoteCodec::deserializeLine(std::string_view line
     if (!parsedStatus.has_value()) {
         throw std::invalid_argument("DebitNoteCodec: invalid DebitNoteStatus");
     }
-    const DateTime createdAt = DateTime::parse(std::string(fields[3]));
-    const std::string issuedAtRaw(fields[4]);
+    const DateTime createdAt = DateTime::parse(fields[3]);
+    const std::string& issuedAtRaw = fields[4];
     const std::string sourceDraftId = unescapeField(fields[5]);
 
     if (fields[6].empty()) {
         throw std::invalid_argument("DebitNoteCodec: feeItems must not be empty");
     }
     std::vector<DebitNoteFeeItem> feeItems;
-    for (std::string_view itemToken : splitRaw(fields[6], ';')) {
-        const auto sub = splitRaw(itemToken, ',');
+    for (const std::string& itemToken : splitEscaped(fields[6], ';')) {
+        const auto sub = splitEscaped(itemToken, ',');
         if (sub.size() != 3) {
             throw std::invalid_argument("DebitNoteCodec: feeItem must have 3 fields");
         }
@@ -175,8 +213,8 @@ std::unique_ptr<DebitNote> DebitNoteCodec::deserializeLine(std::string_view line
     auto draft = std::make_unique<DebitNote>(workingDraftId, shipmentId, createdAt, feeItems);
 
     if (!fields[7].empty()) {
-        for (std::string_view adjToken : splitRaw(fields[7], ';')) {
-            const auto sub = splitRaw(adjToken, ',');
+        for (const std::string& adjToken : splitEscaped(fields[7], ';')) {
+            const auto sub = splitEscaped(adjToken, ',');
             if (sub.size() != 6) {
                 throw std::invalid_argument("DebitNoteCodec: adjustment must have 6 fields");
             }
@@ -185,7 +223,7 @@ std::unique_ptr<DebitNote> DebitNoteCodec::deserializeLine(std::string_view line
             const std::string feeItemId = unescapeField(sub[2]);
             const std::int64_t delta = parseInt64Strict(sub[3], "adjustment.amount");
             const std::string reason = unescapeField(sub[4]);
-            const DateTime adjCreatedAt = DateTime::parse(std::string(sub[5]));
+            const DateTime adjCreatedAt = DateTime::parse(sub[5]);
 
             const DebitNoteFeeItem* feeItem = draft->findFeeItem(feeItemId);
             if (feeItem == nullptr) {
@@ -225,16 +263,31 @@ std::vector<std::unique_ptr<DebitNote>> DebitNoteCodec::readAll(std::istream& in
         }
         result.push_back(deserializeLine(line));
     }
+    if (in.bad()) {
+        throw std::runtime_error("DebitNoteCodec::readAll stream read error");
+    }
     return result;
 }
 
 void DebitNoteCodec::saveToFile(const std::filesystem::path& filePath,
                                 const std::vector<const DebitNote*>& debitNotes) {
-    if (filePath.has_parent_path()) {
-        std::filesystem::create_directories(filePath.parent_path());
+    if (filePath.empty()) {
+        throw std::runtime_error("DebitNoteCodec::saveToFile path must not be empty");
     }
-    const std::filesystem::path tempPath = filePath.string() + ".tmp";
-    {
+    std::error_code ec;
+    if (std::filesystem::is_directory(filePath, ec)) {
+        throw std::runtime_error("DebitNoteCodec::saveToFile target path is a directory");
+    }
+    if (filePath.has_parent_path()) {
+        std::filesystem::create_directories(filePath.parent_path(), ec);
+        if (ec) {
+            throw std::runtime_error("DebitNoteCodec::saveToFile cannot create parent directory");
+        }
+    }
+
+    std::filesystem::path tempPath = filePath;
+    tempPath += ".tmp";
+    try {
         std::ofstream ofs(tempPath, std::ios::binary | std::ios::trunc);
         if (!ofs.is_open()) {
             throw std::runtime_error("DebitNoteCodec::saveToFile cannot open temp file");
@@ -244,12 +297,30 @@ void DebitNoteCodec::saveToFile(const std::filesystem::path& filePath,
         if (!ofs.good()) {
             throw std::runtime_error("DebitNoteCodec::saveToFile failed to flush temp file");
         }
+    } catch (...) {
+        removeTempQuietly(tempPath);
+        throw;
     }
-    std::filesystem::rename(tempPath, filePath);
+
+#ifdef _WIN32
+    if (!MoveFileExW(tempPath.wstring().c_str(),
+                     filePath.wstring().c_str(),
+                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        removeTempQuietly(tempPath);
+        throw std::runtime_error("DebitNoteCodec::saveToFile atomic replace failed");
+    }
+#else
+    std::filesystem::rename(tempPath, filePath, ec);
+    if (ec) {
+        removeTempQuietly(tempPath);
+        throw std::runtime_error("DebitNoteCodec::saveToFile atomic replace failed");
+    }
+#endif
 }
 
 std::vector<std::unique_ptr<DebitNote>> DebitNoteCodec::loadFromFile(const std::filesystem::path& filePath) {
-    if (!std::filesystem::exists(filePath)) {
+    std::error_code ec;
+    if (!std::filesystem::exists(filePath, ec) || ec) {
         return {};
     }
     std::ifstream ifs(filePath, std::ios::binary);
