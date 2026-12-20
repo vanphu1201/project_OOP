@@ -15,9 +15,13 @@ target_compile_features(logistics_domain_booking PUBLIC cxx_std_17)
 
 if(TARGET logistics_domain_fees)
     target_link_libraries(logistics_domain_booking PUBLIC logistics_domain_fees)
+elseif(TARGET vy_fees)
+    target_link_libraries(logistics_domain_booking PUBLIC vy_fees)
 else()
     target_sources(logistics_domain_booking PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}/../fees/Money.cpp
+        ${CMAKE_CURRENT_LIST_DIR}/../fees/DemDetTier.cpp
+        ${CMAKE_CURRENT_LIST_DIR}/../fees/Tariff.cpp
     )
 endif()
 

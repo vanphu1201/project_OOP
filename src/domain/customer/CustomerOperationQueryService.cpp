@@ -46,18 +46,36 @@ bool isCrossFieldConsistent(CustomerOperationStatus operationStatus,
     return false;
 }
 
+std::string snapshotCustomer(const Customer& customer) {
+    return "customerId=" + customer.getCustomerId()
+         + ";fullName=" + customer.getFullName()
+         + ";phoneNumber=" + customer.getPhoneNumber();
+}
+
+std::string snapshotExistingCustomerOrEmpty(const IDataRepository& repository,
+                                            const std::string& rawCustomerId) {
+    const std::optional<std::string> cleanId = text::tryNormalizeIdentifier(rawCustomerId);
+    if (!cleanId.has_value()) {
+        return {};
+    }
+    const Customer* existing = repository.findCustomerById(*cleanId);
+    return existing != nullptr ? snapshotCustomer(*existing) : std::string{};
+}
+
 CustomerOperationQueryResult rejectUnauthorized(AuditLog& auditLog,
+                                                const IDataRepository& repository,
                                                 const std::string& rawRoleCode,
                                                 const std::string& customerId,
                                                 const std::string& correlationId,
                                                 const std::string& reason) {
+    const std::string existingSnap = snapshotExistingCustomerOrEmpty(repository, customerId);
     bool logged = false;
     try {
         logged = auditLog.recordFailure(
             rawRoleCode,
             kOpQueryCustomerOperations,
             correlationId,
-            {AffectedObjectChange("Customer", safeAuditObjectId(customerId), "", "")},
+            {AffectedObjectChange("Customer", safeAuditObjectId(customerId), existingSnap, existingSnap)},
             reason);
     } catch (...) {
         logged = false;
@@ -69,17 +87,19 @@ CustomerOperationQueryResult rejectUnauthorized(AuditLog& auditLog,
 }
 
 CustomerOperationQueryResult rejectInvalidFilter(AuditLog& auditLog,
+                                                 const IDataRepository& repository,
                                                  Role role,
                                                  const std::string& customerId,
                                                  const std::string& correlationId,
                                                  const std::string& reason) {
+    const std::string existingSnap = snapshotExistingCustomerOrEmpty(repository, customerId);
     bool logged = false;
     try {
         logged = auditLog.recordFailure(
             roleToString(role),
             kOpQueryCustomerOperations,
             correlationId,
-            {AffectedObjectChange("Customer", safeAuditObjectId(customerId), "", "")},
+            {AffectedObjectChange("Customer", safeAuditObjectId(customerId), existingSnap, existingSnap)},
             reason);
     } catch (...) {
         logged = false;
@@ -88,6 +108,30 @@ CustomerOperationQueryResult rejectInvalidFilter(AuditLog& auditLog,
         ? reason
         : reason + " (audit logging failed - EC-17)";
     return CustomerOperationQueryResult::invalidFilterStatus(finalReason);
+}
+
+// Ghi AuditLog an toàn (bọc try/catch) khi từ chối ghép dữ liệu bất nhất trong tra cứu (C1-26, EC1-15, EC1-16).
+CustomerOperationQueryResult rejectDataInconsistency(AuditLog& auditLog,
+                                                     Role role,
+                                                     const std::string& customerId,
+                                                     const std::string& customerSnapshot,
+                                                     const std::string& correlationId,
+                                                     const std::string& reason) {
+    bool logged = false;
+    try {
+        logged = auditLog.recordFailure(
+            roleToString(role),
+            kOpQueryCustomerOperations,
+            correlationId,
+            {AffectedObjectChange("Customer", customerId, customerSnapshot, customerSnapshot)},
+            reason);
+    } catch (...) {
+        logged = false;
+    }
+    const std::string finalReason = logged
+        ? reason
+        : reason + " (audit logging failed - EC-17)";
+    return CustomerOperationQueryResult::dataInconsistency(finalReason);
 }
 
 } // namespace
@@ -109,6 +153,7 @@ CustomerOperationQueryResult CustomerOperationQueryService::queryByCustomerId(
     if (!parsedRole.has_value()) {
         return rejectUnauthorized(
             auditLog_,
+            repository_,
             rawRoleCode,
             customerId,
             cleanCorrelationId,
@@ -119,13 +164,14 @@ CustomerOperationQueryResult CustomerOperationQueryService::queryByCustomerId(
     if (statusFilter.has_value() && !isValidCustomerOperationStatus(*statusFilter)) {
         return rejectInvalidFilter(
             auditLog_,
+            repository_,
             *parsedRole,
             customerId,
             cleanCorrelationId,
             "Invalid CustomerOperationStatus filter value.");
     }
 
-    return executeVerifiedQuery(customerId, statusFilter);
+    return executeVerifiedQuery(*parsedRole, customerId, statusFilter, cleanCorrelationId);
 }
 
 CustomerOperationQueryResult CustomerOperationQueryService::queryByCustomerId(
@@ -140,6 +186,7 @@ CustomerOperationQueryResult CustomerOperationQueryService::queryByCustomerId(
     if (!parsedRole.has_value()) {
         return rejectUnauthorized(
             auditLog_,
+            repository_,
             rawRoleCode,
             customerId,
             cleanCorrelationId,
@@ -152,18 +199,21 @@ CustomerOperationQueryResult CustomerOperationQueryService::queryByCustomerId(
     if (!parsedStatus.has_value()) {
         return rejectInvalidFilter(
             auditLog_,
+            repository_,
             *parsedRole,
             customerId,
             cleanCorrelationId,
             "Invalid CustomerOperationStatus filter code: '" + std::string(rawStatusFilter) + "'.");
     }
 
-    return executeVerifiedQuery(customerId, parsedStatus);
+    return executeVerifiedQuery(*parsedRole, customerId, parsedStatus, cleanCorrelationId);
 }
 
 CustomerOperationQueryResult CustomerOperationQueryService::executeVerifiedQuery(
+    Role role,
     const std::string& customerId,
-    std::optional<CustomerOperationStatus> statusFilter) const {
+    std::optional<CustomerOperationStatus> statusFilter,
+    const std::string& correlationId) const {
     // 3. Tra cứu khách hàng; phân biệt rõ CustomerNotFound (EC1-5) với EmptyOperations (EC1-14).
     const std::optional<std::string> cleanCustomerId = text::tryNormalizeIdentifier(customerId);
     if (!cleanCustomerId.has_value()) {
@@ -178,6 +228,12 @@ CustomerOperationQueryResult CustomerOperationQueryService::executeVerifiedQuery
     }
 
     Customer customerProfile = *customerPtr;
+    const std::string customerSnap = snapshotCustomer(customerProfile);
+
+    auto failInconsistency = [&](const std::string& reason) {
+        return rejectDataInconsistency(
+            auditLog_, role, *cleanCustomerId, customerSnap, correlationId, reason);
+    };
 
     // 4. Đối chiếu chiều Booking -> CustomerOperation thuộc khách hàng này (EC1-15)
     //    và lập chỉ mục Booking của khách hàng theo khóa std::string an toàn (OPT-03).
@@ -189,13 +245,13 @@ CustomerOperationQueryResult CustomerOperationQueryService::executeVerifiedQuery
         const CustomerOperation* linkedOp =
             repository_.findCustomerOperationById(booking->getBookingId());
         if (linkedOp == nullptr) {
-            return CustomerOperationQueryResult::dataInconsistency(
+            return failInconsistency(
                 "Booking " + booking->getBookingId() +
                 " belongs to customer " + *cleanCustomerId +
                 " but has no corresponding CustomerOperation.");
         }
         if (linkedOp->getCustomerId() != *cleanCustomerId) {
-            return CustomerOperationQueryResult::dataInconsistency(
+            return failInconsistency(
                 "CustomerOperation " + booking->getBookingId() +
                 " customerId mismatches Booking customerId.");
         }
@@ -244,24 +300,24 @@ CustomerOperationQueryResult CustomerOperationQueryService::executeVerifiedQuery
             booking = repository_.findBookingById(bookingId);
         }
         if (booking == nullptr) {
-            return CustomerOperationQueryResult::dataInconsistency(
+            return failInconsistency(
                 "CustomerOperation references missing Booking: " + bookingId);
         }
         if (booking->getCustomerId() != *cleanCustomerId) {
-            return CustomerOperationQueryResult::dataInconsistency(
+            return failInconsistency(
                 "Booking " + bookingId + " customerId mismatches CustomerOperation customerId.");
         }
 
         // 5.2 Kiểm tra Shipment tương ứng (đọc trực tiếp trạng thái mới nhất; không phụ thuộc Container — EC1-12, EC1-17).
         const Shipment* shipment = repository_.findShipmentById(bookingId);
         if (shipment == nullptr) {
-            return CustomerOperationQueryResult::dataInconsistency(
+            return failInconsistency(
                 "Booking " + bookingId + " is missing corresponding Shipment.");
         }
         if (shipment->getShipmentId() != bookingId ||
             shipment->getShippingLineId() != booking->getShippingLineId() ||
             shipment->getRouteId() != booking->getRouteId()) {
-            return CustomerOperationQueryResult::dataInconsistency(
+            return failInconsistency(
                 "Shipment " + bookingId + " identity or transport metadata mismatches Booking.");
         }
 
@@ -269,7 +325,7 @@ CustomerOperationQueryResult CustomerOperationQueryService::executeVerifiedQuery
         const bool bookingCancelled = (booking->getStatus() == BookingStatus::Cancelled);
         const bool shipmentCancelled = (shipment->getStatus() == ShipmentStatus::Cancelled);
         if (bookingCancelled != shipmentCancelled) {
-            return CustomerOperationQueryResult::dataInconsistency(
+            return failInconsistency(
                 "BookingStatus and ShipmentStatus are inconsistent for bookingId: " + bookingId);
         }
 
@@ -279,7 +335,7 @@ CustomerOperationQueryResult CustomerOperationQueryService::executeVerifiedQuery
             !isCrossFieldConsistent(op->getStatus(),
                                     shipment->getStatus(),
                                     op->getIssuedDebitNoteId())) {
-            return CustomerOperationQueryResult::dataInconsistency(
+            return failInconsistency(
                 "Cross-field status inconsistency between CustomerOperation and Shipment for bookingId: " +
                 bookingId);
         }
@@ -290,30 +346,30 @@ CustomerOperationQueryResult CustomerOperationQueryService::executeVerifiedQuery
             const std::string& debitNoteId = *op->getIssuedDebitNoteId();
             const DebitNote* dn = repository_.findDebitNoteById(debitNoteId);
             if (dn == nullptr) {
-                // EC1-16: trả DataInconsistency, tuyệt đối không tự xóa mã trên bản ghi gốc.
-                return CustomerOperationQueryResult::dataInconsistency(
+                // EC1-16: trả DataInconsistency + ghi AuditLog, tuyệt đối không tự xóa mã trên bản ghi gốc.
+                return failInconsistency(
                     "CustomerOperation " + bookingId +
                     " references missing DebitNote: " + debitNoteId);
             }
             if (!dn->isIssued()) {
-                return CustomerOperationQueryResult::dataInconsistency(
+                return failInconsistency(
                     "CustomerOperation " + bookingId +
                     " references a non-issued DebitNote: " + debitNoteId);
             }
             if (dn->shipmentId() != bookingId) {
-                return CustomerOperationQueryResult::dataInconsistency(
+                return failInconsistency(
                     "DebitNote " + debitNoteId +
                     " shipmentId mismatches bookingId: " + bookingId);
             }
             if (issuedIt == issuedDebitNotesByShipment.end() || issuedIt->second.size() != 1) {
-                return CustomerOperationQueryResult::dataInconsistency(
+                return failInconsistency(
                     "Multiple Issued DebitNotes found for bookingId: " + bookingId);
             }
         } else {
             // Draft DebitNote được phép tồn tại khi chưa phát hành (EC1-10),
             // nhưng nếu đã có Issued DebitNote thì dữ liệu bị lệch đồng bộ (EC1-15).
             if (issuedIt != issuedDebitNotesByShipment.end() && !issuedIt->second.empty()) {
-                return CustomerOperationQueryResult::dataInconsistency(
+                return failInconsistency(
                     "Issued DebitNote exists for bookingId " + bookingId +
                     " but CustomerOperation has no issuedDebitNoteId.");
             }
@@ -331,7 +387,7 @@ CustomerOperationQueryResult CustomerOperationQueryService::executeVerifiedQuery
                                       op->getStatus(),
                                       op->getIssuedDebitNoteId());
         } catch (const std::invalid_argument& ex) {
-            return CustomerOperationQueryResult::dataInconsistency(
+            return failInconsistency(
                 "Failed to build CustomerOperationView for bookingId " + bookingId +
                 ": " + ex.what());
         }

@@ -29,6 +29,16 @@ std::string snapshotCustomer(const Customer& customer) {
          + ";phoneNumber=" + customer.getPhoneNumber();
 }
 
+std::string snapshotExistingCustomerOrEmpty(const IDataRepository& repository,
+                                            const std::string& rawCustomerId) {
+    const std::optional<std::string> cleanId = text::tryNormalizeIdentifier(rawCustomerId);
+    if (!cleanId.has_value()) {
+        return {};
+    }
+    const Customer* existing = repository.findCustomerById(*cleanId);
+    return existing != nullptr ? snapshotCustomer(*existing) : std::string{};
+}
+
 CustomerProfileResult rejectProfileWithAudit(AuditLog& auditLog,
                                              const std::string& rawRoleCode,
                                              const std::string& operationType,
@@ -298,29 +308,32 @@ CustomerProfileResult CustomerProfileService::updateCustomer(
     const std::string& customerId,
     const std::optional<std::string>& newFullName,
     const std::optional<std::string>& newPhoneNumber,
-    const std::string& correlationId) {
+    const std::string& correlationId,
+    const std::optional<std::string>& requestedNewCustomerId) {
     const std::string cleanCorrelationId = text::requireNonBlank(correlationId, "correlationId");
 
-    // Kiểm tra quyền: chỉ NVDH được cập nhật hồ sơ khách hàng (C1-25, EC1-19).
+    // Kiểm tra quyền: chỉ NVDH được cập nhật hồ sơ khách hàng (C1-25, EC1-19, C-46).
     const std::optional<Role> parsedRole = parseRole(rawRoleCode);
     if (!parsedRole.has_value()) {
+        const std::string existingSnap = snapshotExistingCustomerOrEmpty(repository_, customerId);
         return rejectProfileWithAudit(
             auditLog_,
             rawRoleCode,
             kOpUpdateCustomer,
             cleanCorrelationId,
             CustomerProfileStatus::Unauthorized,
-            {AffectedObjectChange("Customer", safeAuditObjectId(customerId), "", "")},
+            {AffectedObjectChange("Customer", safeAuditObjectId(customerId), existingSnap, existingSnap)},
             "Invalid or missing role code.");
     }
     if (*parsedRole != Role::NVDH) {
+        const std::string existingSnap = snapshotExistingCustomerOrEmpty(repository_, customerId);
         return rejectProfileWithAudit(
             auditLog_,
             roleToString(*parsedRole),
             kOpUpdateCustomer,
             cleanCorrelationId,
             CustomerProfileStatus::Unauthorized,
-            {AffectedObjectChange("Customer", safeAuditObjectId(customerId), "", "")},
+            {AffectedObjectChange("Customer", safeAuditObjectId(customerId), existingSnap, existingSnap)},
             "Only NVDH is authorized to update a customer profile.");
     }
 
@@ -349,6 +362,24 @@ CustomerProfileResult CustomerProfileService::updateCustomer(
     }
 
     const std::string beforeSnap = snapshotCustomer(*existing);
+
+    // EC1-4 & C1-2/C1-5: từ chối chủ động mọi yêu cầu thay đổi mã khách hàng đã tạo,
+    // giữ nguyên tên & SĐT hiện tại và ghi AuditLog với before == after (C-46).
+    if (requestedNewCustomerId.has_value()) {
+        const std::optional<std::string> normalizedRequestedId =
+            text::tryNormalizeIdentifier(*requestedNewCustomerId);
+        if (!normalizedRequestedId.has_value() || *normalizedRequestedId != *cleanId) {
+            return rejectProfileWithAudit(
+                auditLog_,
+                roleToString(Role::NVDH),
+                kOpUpdateCustomer,
+                cleanCorrelationId,
+                CustomerProfileStatus::InvalidInput,
+                {AffectedObjectChange("Customer", *cleanId, beforeSnap, beforeSnap)},
+                "Cannot modify customerId after creation (EC1-4).");
+        }
+    }
+
     Customer updated = *existing;
 
     // Tái sử dụng updateProfile nguyên tử của Customer (EC1-2, EC1-3, EC1-19).

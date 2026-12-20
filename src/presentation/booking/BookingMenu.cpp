@@ -4,9 +4,7 @@
 #include "domain/booking/CargoItem.h"
 #include "domain/booking/ShipmentStatus.h"
 #include "domain/booking/SurchargeType.h"
-#include "domain/common/DateTime.h"
 #include "domain/common/StringUtils.h"
-#include "domain/fees/Money.h"
 
 #include <cstdint>
 #include <exception>
@@ -49,6 +47,10 @@ const char* bookingShipmentStatusToString(BookingShipmentStatus status) noexcept
             return "BookingOrShipmentNotFound";
         case BookingShipmentStatus::ContainerNotFound:
             return "ContainerNotFound";
+        case BookingShipmentStatus::NoAvailableContainer:
+            return "NoAvailableContainer";
+        case BookingShipmentStatus::TariffNotFound:
+            return "TariffNotFound";
         case BookingShipmentStatus::InvalidStateTransition:
             return "InvalidStateTransition";
         case BookingShipmentStatus::DataInconsistency:
@@ -61,9 +63,21 @@ const char* bookingShipmentStatusToString(BookingShipmentStatus status) noexcept
     return "Unknown";
 }
 
+const char* containerStatusToString(ContainerStatus status) noexcept {
+    switch (status) {
+        case ContainerStatus::Available:
+            return "Available";
+        case ContainerStatus::InUse:
+            return "InUse";
+        case ContainerStatus::OutOfService:
+            return "OutOfService";
+    }
+    return "Unknown";
+}
+
 bool readCorrelationIdOrDefault(std::istream& input,
                                 std::ostream& output,
-                                const char* defaultValue,
+                                const std::string& defaultValue,
                                 std::string& outCorrelationId) {
     output << "Nhap correlationId (de trong = " << defaultValue << "): ";
     std::string raw;
@@ -80,17 +94,19 @@ bool readCorrelationIdOrDefault(std::istream& input,
     return true;
 }
 
-std::optional<ShipmentStatus> parseTargetShipmentStatusChoice(std::string_view raw) noexcept {
+// Chỉ ánh xạ phím tắt giao diện (1/2/3 -> mã trạng thái chuẩn); mọi chuỗi khác truyền nguyên
+// xuống Domain Core để kiểm tra quyền trước và ghi AuditLog tập trung (C-43, EC-2, EC-16).
+std::string mapTargetShipmentStatusInput(const std::string& raw) {
     if (raw == "1") {
-        return ShipmentStatus::InTransit;
+        return "InTransit";
     }
     if (raw == "2") {
-        return ShipmentStatus::ArrivedAtPort;
+        return "ArrivedAtPort";
     }
     if (raw == "3") {
-        return ShipmentStatus::Completed;
+        return "Completed";
     }
-    return parseShipmentStatus(raw);
+    return raw;
 }
 
 } // namespace
@@ -112,6 +128,7 @@ void BookingMenu::run(const std::string& rawRoleCode,
                << "6. Tra cuu cap Booking & Shipment theo ma\n"
                << "7. Liet ke toan bo Booking\n"
                << "8. Liet ke toan bo Shipment\n"
+               << "9. Liet ke toan bo Container\n"
                << "0. Quay lai\n"
                << "Chon: ";
 
@@ -140,6 +157,8 @@ void BookingMenu::run(const std::string& rawRoleCode,
             handleListBookings(rawRoleCode, input, output);
         } else if (choice == "8") {
             handleListShipments(rawRoleCode, input, output);
+        } else if (choice == "9") {
+            handleListContainers(rawRoleCode, input, output);
         } else {
             output << "Lua chon khong hop le.\n";
         }
@@ -219,6 +238,19 @@ void BookingMenu::showBookingShipmentResult(const BookingShipmentResult& result,
     if (result.shipment().has_value()) {
         showShipment(*result.shipment(), output);
     }
+    if (result.nvctNotification().has_value()) {
+        output << "[THONG BAO NVCT] " << *result.nvctNotification() << '\n';
+    }
+}
+
+void BookingMenu::showContainer(const Container& container, std::ostream& output) const {
+    output << "  [Container] ID=" << container.getContainerId()
+           << " | Status=" << containerStatusToString(container.getStatus())
+           << " | Route="
+           << (container.getShippingRouteId().empty() ? "(trong)" : container.getShippingRouteId())
+           << " | Shipment="
+           << (container.getShipmentId().empty() ? "(trong)" : container.getShipmentId())
+           << '\n';
 }
 
 void BookingMenu::showBookingListResult(const BookingListResult& result,
@@ -259,6 +291,30 @@ void BookingMenu::showShipmentListResult(const ShipmentListResult& result,
     }
 }
 
+void BookingMenu::showContainerListResult(const ContainerListResult& result,
+                                          std::ostream& output) const {
+    if (!result.succeeded()) {
+        output << "BI TU CHOI [" << bookingShipmentStatusToString(result.status()) << "]: "
+               << result.message() << '\n';
+        return;
+    }
+
+    const auto& containers = result.containers();
+    output << "--- Danh sach Container (" << containers.size() << " ban ghi) ---\n";
+    if (containers.empty()) {
+        output << "Khong co Container nao.\n";
+        return;
+    }
+    for (const Container& container : containers) {
+        showContainer(container, output);
+    }
+}
+
+std::string BookingMenu::nextDefaultCorrelationId(const char* prefix) const {
+    ++correlationSequence_;
+    return std::string(prefix) + "-" + std::to_string(correlationSequence_);
+}
+
 void BookingMenu::handleCreateBookingAndShipment(const std::string& rawRoleCode,
                                                  std::istream& input,
                                                  std::ostream& output) {
@@ -289,22 +345,14 @@ void BookingMenu::handleCreateBookingAndShipment(const std::string& rawRoleCode,
         return;
     }
 
-    std::optional<DateTime> cutOffTime;
-    try {
-        cutOffTime = DateTime::parse(rawCutOff);
-    } catch (const std::exception& ex) {
-        output << "Loi nhap lieu thoi diem cat mang: " << ex.what() << '\n';
-        return;
-    }
-
     output << "Nhap so luong dong hang hoa (>= 1): ";
     if (!readLine(input, rawItemCount)) {
         output << "\nDa huy thao tac do ket thuc luong nhap.\n";
         return;
     }
     const std::optional<std::int64_t> parsedItemCount = text::tryParseStrictInt64(rawItemCount);
-    if (!parsedItemCount.has_value() || *parsedItemCount < 1) {
-        output << "Loi nhap lieu: So luong dong hang hoa phai la so nguyen >= 1.\n";
+    if (!parsedItemCount.has_value() || *parsedItemCount < 0) {
+        output << "Loi nhap lieu: So luong dong hang hoa phai la so nguyen >= 0.\n";
         return;
     }
     const std::int64_t itemCount = *parsedItemCount;
@@ -314,50 +362,41 @@ void BookingMenu::handleCreateBookingAndShipment(const std::string& rawRoleCode,
         return;
     }
 
-    std::vector<CargoItem> cargoItems;
-    try {
-        cargoItems.reserve(static_cast<std::size_t>(itemCount));
-        for (std::int64_t i = 0; i < itemCount; ++i) {
-            std::string productName;
-            std::string rawAmount;
+    std::vector<RawCargoItemInput> rawCargoItems;
+    rawCargoItems.reserve(static_cast<std::size_t>(itemCount));
+    for (std::int64_t i = 0; i < itemCount; ++i) {
+        std::string productName;
+        std::string rawAmount;
 
-            output << "Nhap ten hang hoa #" << (i + 1) << ": ";
-            if (!readLine(input, productName)) {
-                output << "\nDa huy thao tac do ket thuc luong nhap.\n";
-                return;
-            }
-            output << "Nhap gia tri hang hoa #" << (i + 1) << " (so nguyen duong): ";
-            if (!readLine(input, rawAmount)) {
-                output << "\nDa huy thao tac do ket thuc luong nhap.\n";
-                return;
-            }
-
-            const std::optional<std::int64_t> parsedAmount = text::tryParseStrictInt64(rawAmount);
-            if (!parsedAmount.has_value()) {
-                output << "Loi nhap lieu: Gia tri hang hoa phai la so nguyen hop le.\n";
-                return;
-            }
-
-            cargoItems.emplace_back(std::move(productName), Money(*parsedAmount));
+        output << "Nhap ten hang hoa #" << (i + 1) << ": ";
+        if (!readLine(input, productName)) {
+            output << "\nDa huy thao tac do ket thuc luong nhap.\n";
+            return;
         }
-    } catch (const std::exception& ex) {
-        output << "Loi nhap lieu hang hoa: " << ex.what() << '\n';
-        return;
+        output << "Nhap gia tri hang hoa #" << (i + 1) << " (so nguyen duong): ";
+        if (!readLine(input, rawAmount)) {
+            output << "\nDa huy thao tac do ket thuc luong nhap.\n";
+            return;
+        }
+
+        rawCargoItems.push_back(RawCargoItemInput{std::move(productName), std::move(rawAmount)});
     }
 
     std::string correlationId;
-    if (!readCorrelationIdOrDefault(input, output, "CREATE_BOOKING_SHIPMENT", correlationId)) {
+    if (!readCorrelationIdOrDefault(
+            input, output, nextDefaultCorrelationId("CREATE_BOOKING_SHIPMENT"), correlationId)) {
         return;
     }
 
     try {
+        // Truyền dữ liệu thô xuống Domain Core để kiểm tra quyền trước và ghi AuditLog đầy đủ.
         const BookingShipmentResult result = bookingShipmentService_.createBookingAndShipment(
             rawRoleCode,
             customerId,
             shippingLineId,
             routeId,
-            *cutOffTime,
-            cargoItems,
+            std::string_view(rawCutOff),
+            rawCargoItems,
             correlationId);
         showBookingShipmentResult(result, output);
     } catch (const std::exception& ex) {
@@ -382,7 +421,8 @@ void BookingMenu::handleAssignContainer(const std::string& rawRoleCode,
         output << "\nDa huy thao tac do ket thuc luong nhap.\n";
         return;
     }
-    if (!readCorrelationIdOrDefault(input, output, "ASSIGN_CONTAINER", correlationId)) {
+    if (!readCorrelationIdOrDefault(
+            input, output, nextDefaultCorrelationId("ASSIGN_CONTAINER"), correlationId)) {
         return;
     }
 
@@ -412,19 +452,16 @@ void BookingMenu::handleAdvanceShipmentStatus(const std::string& rawRoleCode,
         output << "\nDa huy thao tac do ket thuc luong nhap.\n";
         return;
     }
-    const std::optional<ShipmentStatus> targetStatus =
-        parseTargetShipmentStatusChoice(rawTargetStatus);
-    if (!targetStatus.has_value()) {
-        output << "Loi nhap lieu: Trang thai dich khong hop le.\n";
-        return;
-    }
-    if (!readCorrelationIdOrDefault(input, output, "ADVANCE_SHIPMENT_STATUS", correlationId)) {
+    const std::string mappedTargetStatus = mapTargetShipmentStatusInput(rawTargetStatus);
+    if (!readCorrelationIdOrDefault(
+            input, output, nextDefaultCorrelationId("ADVANCE_SHIPMENT_STATUS"), correlationId)) {
         return;
     }
 
     try {
+        // Truyền chuỗi trạng thái đích xuống Domain Core để kiểm tra quyền trước và ghi AuditLog.
         const BookingShipmentResult result = bookingShipmentService_.advanceShipmentStatus(
-            rawRoleCode, shipmentId, *targetStatus, correlationId);
+            rawRoleCode, shipmentId, std::string_view(mappedTargetStatus), correlationId);
         showBookingShipmentResult(result, output);
     } catch (const std::exception& ex) {
         output << "Loi chuyen trang thai Shipment: " << ex.what() << '\n';
@@ -435,7 +472,6 @@ void BookingMenu::handleCancelBookingAndShipment(const std::string& rawRoleCode,
                                                  std::istream& input,
                                                  std::ostream& output) {
     std::string bookingId;
-    std::string rawFee;
     std::string correlationId;
 
     output << "Nhap ma Booking/Shipment can huy: ";
@@ -443,32 +479,15 @@ void BookingMenu::handleCancelBookingAndShipment(const std::string& rawRoleCode,
         output << "\nDa huy thao tac do ket thuc luong nhap.\n";
         return;
     }
-    output << "Nhap phi huy Booking (so nguyen duong): ";
-    if (!readLine(input, rawFee)) {
-        output << "\nDa huy thao tac do ket thuc luong nhap.\n";
-        return;
-    }
-    const std::optional<std::int64_t> parsedFee = text::tryParseStrictInt64(rawFee);
-    if (!parsedFee.has_value()) {
-        output << "Loi nhap lieu: Phi huy phai la so nguyen hop le.\n";
-        return;
-    }
-
-    Money cancellationFee(0);
-    try {
-        cancellationFee = Money(*parsedFee);
-    } catch (const std::exception& ex) {
-        output << "Loi nhap lieu phi huy: " << ex.what() << '\n';
-        return;
-    }
-
-    if (!readCorrelationIdOrDefault(input, output, "CANCEL_BOOKING_SHIPMENT", correlationId)) {
+    if (!readCorrelationIdOrDefault(
+            input, output, nextDefaultCorrelationId("CANCEL_BOOKING_SHIPMENT"), correlationId)) {
         return;
     }
 
     try {
+        // C-21A, C-25: Không cho nhân viên nhập tay phí hủy; hệ thống tự tra từ Tariff.
         const BookingShipmentResult result = bookingShipmentService_.cancelBookingAndShipment(
-            rawRoleCode, bookingId, cancellationFee, correlationId);
+            rawRoleCode, bookingId, correlationId);
         showBookingShipmentResult(result, output);
     } catch (const std::exception& ex) {
         output << "Loi huy Booking & Shipment: " << ex.what() << '\n';
@@ -480,7 +499,6 @@ void BookingMenu::handleRecordSurcharge(const std::string& rawRoleCode,
                                         std::ostream& output) {
     std::string shipmentId;
     std::string rawSurchargeType;
-    std::string rawAmount;
     std::string rawDescription;
     std::string correlationId;
 
@@ -494,25 +512,6 @@ void BookingMenu::handleRecordSurcharge(const std::string& rawRoleCode,
         output << "\nDa huy thao tac do ket thuc luong nhap.\n";
         return;
     }
-    output << "Nhap so tien phu phi (so nguyen duong): ";
-    if (!readLine(input, rawAmount)) {
-        output << "\nDa huy thao tac do ket thuc luong nhap.\n";
-        return;
-    }
-    const std::optional<std::int64_t> parsedAmount = text::tryParseStrictInt64(rawAmount);
-    if (!parsedAmount.has_value()) {
-        output << "Loi nhap lieu: So tien phu phi phai la so nguyen hop le.\n";
-        return;
-    }
-
-    Money amount(0);
-    try {
-        amount = Money(*parsedAmount);
-    } catch (const std::exception& ex) {
-        output << "Loi nhap lieu so tien phu phi: " << ex.what() << '\n';
-        return;
-    }
-
     output << "Nhap mo ta tuy chon (de trong = khong co): ";
     if (!readLine(input, rawDescription)) {
         output << "\nDa huy thao tac do ket thuc luong nhap.\n";
@@ -521,17 +520,18 @@ void BookingMenu::handleRecordSurcharge(const std::string& rawRoleCode,
     const std::optional<std::string> description =
         rawDescription.empty() ? std::nullopt : std::optional<std::string>(rawDescription);
 
-    if (!readCorrelationIdOrDefault(input, output, "RECORD_SURCHARGE", correlationId)) {
+    if (!readCorrelationIdOrDefault(
+            input, output, nextDefaultCorrelationId("RECORD_SURCHARGE"), correlationId)) {
         return;
     }
 
     try {
-        // Truyền nguyên rawSurchargeType xuống overload SSOT để Domain Core kiểm tra quyền trước và ghi AuditLog.
+        // C-21A, C-24: Không cho nhân viên nhập tay tiền phụ phí; Domain Core tự tra từ Tariff
+        // và kiểm tra quyền + parseSurchargeType() SSOT tập trung.
         const BookingShipmentResult result = bookingShipmentService_.recordSurcharge(
             rawRoleCode,
             shipmentId,
             std::string_view(rawSurchargeType),
-            amount,
             description,
             correlationId);
         showBookingShipmentResult(result, output);
@@ -551,7 +551,8 @@ void BookingMenu::handleFindBookingAndShipment(const std::string& rawRoleCode,
         output << "\nDa huy thao tac do ket thuc luong nhap.\n";
         return;
     }
-    if (!readCorrelationIdOrDefault(input, output, "FIND_BOOKING_SHIPMENT", correlationId)) {
+    if (!readCorrelationIdOrDefault(
+            input, output, nextDefaultCorrelationId("FIND_BOOKING_SHIPMENT"), correlationId)) {
         return;
     }
 
@@ -568,7 +569,8 @@ void BookingMenu::handleListBookings(const std::string& rawRoleCode,
                                      std::istream& input,
                                      std::ostream& output) const {
     std::string correlationId;
-    if (!readCorrelationIdOrDefault(input, output, "LIST_BOOKINGS", correlationId)) {
+    if (!readCorrelationIdOrDefault(
+            input, output, nextDefaultCorrelationId("LIST_BOOKINGS"), correlationId)) {
         return;
     }
 
@@ -585,7 +587,8 @@ void BookingMenu::handleListShipments(const std::string& rawRoleCode,
                                       std::istream& input,
                                       std::ostream& output) const {
     std::string correlationId;
-    if (!readCorrelationIdOrDefault(input, output, "LIST_SHIPMENTS", correlationId)) {
+    if (!readCorrelationIdOrDefault(
+            input, output, nextDefaultCorrelationId("LIST_SHIPMENTS"), correlationId)) {
         return;
     }
 
@@ -595,6 +598,24 @@ void BookingMenu::handleListShipments(const std::string& rawRoleCode,
         showShipmentListResult(result, output);
     } catch (const std::exception& ex) {
         output << "Loi liet ke Shipment: " << ex.what() << '\n';
+    }
+}
+
+void BookingMenu::handleListContainers(const std::string& rawRoleCode,
+                                       std::istream& input,
+                                       std::ostream& output) const {
+    std::string correlationId;
+    if (!readCorrelationIdOrDefault(
+            input, output, nextDefaultCorrelationId("LIST_CONTAINERS"), correlationId)) {
+        return;
+    }
+
+    try {
+        const ContainerListResult result =
+            bookingShipmentService_.listContainers(rawRoleCode, correlationId);
+        showContainerListResult(result, output);
+    } catch (const std::exception& ex) {
+        output << "Loi liet ke Container: " << ex.what() << '\n';
     }
 }
 

@@ -48,8 +48,10 @@ public:
 
 private:
     CustomerOperationQueryResult executeVerifiedQuery(
+        Role role,
         const std::string& customerId,
-        std::optional<CustomerOperationStatus> statusFilter) const;
+        std::optional<CustomerOperationStatus> statusFilter,
+        const std::string& correlationId) const;
 
     const IDataRepository& repository_;
     AuditLog& auditLog_;

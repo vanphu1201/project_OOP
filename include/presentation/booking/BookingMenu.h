@@ -2,6 +2,7 @@
 
 #include "domain/booking/BookingShipmentService.h"
 
+#include <cstdint>
 #include <iostream>
 #include <string>
 
@@ -34,10 +35,12 @@ public:
     // Các hàm hiển thị chỉ đọc để tái sử dụng từ MainMenu và kiểm thử đơn vị.
     void showBooking(const Booking& booking, std::ostream& output) const;
     void showShipment(const Shipment& shipment, std::ostream& output) const;
+    void showContainer(const Container& container, std::ostream& output) const;
     void showBookingShipmentResult(const BookingShipmentResult& result,
                                    std::ostream& output) const;
     void showBookingListResult(const BookingListResult& result, std::ostream& output) const;
     void showShipmentListResult(const ShipmentListResult& result, std::ostream& output) const;
+    void showContainerListResult(const ContainerListResult& result, std::ostream& output) const;
 
 private:
     void handleCreateBookingAndShipment(const std::string& rawRoleCode,
@@ -64,8 +67,14 @@ private:
     void handleListShipments(const std::string& rawRoleCode,
                              std::istream& input,
                              std::ostream& output) const;
+    void handleListContainers(const std::string& rawRoleCode,
+                              std::istream& input,
+                              std::ostream& output) const;
+
+    std::string nextDefaultCorrelationId(const char* prefix) const;
 
     BookingShipmentService& bookingShipmentService_;
+    mutable std::uint64_t correlationSequence_ = 0;
 };
 
 } // namespace logistics

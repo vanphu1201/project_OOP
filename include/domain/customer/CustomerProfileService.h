@@ -107,12 +107,15 @@ public:
         const std::string& correlationId = "CREATE_CUSTOMER");
 
     // Cập nhật hồ sơ khách hàng theo customerId cố định (chỉ NVDH, nguyên tử: 1 trường sai từ chối cả thao tác).
+    // Nếu requestedNewCustomerId được truyền và khác customerId hiện tại -> từ chối chủ động,
+    // giữ nguyên dữ liệu cũ và ghi AuditLog với before == after (EC1-4, C-46).
     CustomerProfileResult updateCustomer(
         const std::string& rawRoleCode,
         const std::string& customerId,
         const std::optional<std::string>& newFullName,
         const std::optional<std::string>& newPhoneNumber,
-        const std::string& correlationId = "UPDATE_CUSTOMER");
+        const std::string& correlationId = "UPDATE_CUSTOMER",
+        const std::optional<std::string>& requestedNewCustomerId = std::nullopt);
 
     // Tra cứu hồ sơ khách hàng theo mã (NVDH và NVCT; trả bản sao giá trị).
     CustomerProfileResult findCustomer(

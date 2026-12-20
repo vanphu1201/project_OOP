@@ -9,6 +9,7 @@
 #include "domain/customer/CustomerOperation.h"
 #include "domain/customer/CustomerOperationService.h"
 #include "domain/documents/DebitNote.h"
+#include "domain/fees/Tariff.h"
 #include "domain/transport/Container.h"
 #include "domain/transport/ShippingLine.h"
 #include "domain/transport/ShippingRoute.h"
@@ -42,6 +43,7 @@ constexpr const char* kOpRecordSurcharge = "RECORD_SURCHARGE";
 constexpr const char* kOpFindBookingShipment = "FIND_BOOKING_SHIPMENT";
 constexpr const char* kOpListBookings = "LIST_BOOKINGS";
 constexpr const char* kOpListShipments = "LIST_SHIPMENTS";
+constexpr const char* kOpListContainers = "LIST_CONTAINERS";
 
 std::string safeAuditObjectId(const std::string& candidate) {
     const std::string trimmed = text::trimAscii(candidate);
@@ -154,6 +156,110 @@ std::string snapshotContainer(const Container& container) {
          + ";shipmentId=" + container.getShipmentId();
 }
 
+std::string snapshotCustomerOperation(const CustomerOperation& op) {
+    return "customerId=" + op.getCustomerId()
+         + ";bookingId=" + op.getBookingId()
+         + ";status=" + std::string(toString(op.getStatus()))
+         + ";issuedDebitNoteId="
+         + (op.getIssuedDebitNoteId().has_value() ? *op.getIssuedDebitNoteId() : "NONE");
+}
+
+// Chụp bản ghi hiện tại để bảo đảm C-46 (before == after khi đối tượng đã tồn tại,
+// hoặc "" khi đối tượng không tồn tại).
+std::string snapshotExistingBookingOrEmpty(const IDataRepository& repository,
+                                           const std::string& rawBookingId) {
+    const std::optional<std::string> cleanId = text::tryNormalizeIdentifier(rawBookingId);
+    if (!cleanId.has_value()) {
+        return {};
+    }
+    const Booking* booking = repository.findBookingById(*cleanId);
+    return booking != nullptr ? snapshotBooking(*booking) : std::string{};
+}
+
+std::string snapshotExistingShipmentOrEmpty(const IDataRepository& repository,
+                                            const std::string& rawShipmentId) {
+    const std::optional<std::string> cleanId = text::tryNormalizeIdentifier(rawShipmentId);
+    if (!cleanId.has_value()) {
+        return {};
+    }
+    const Shipment* shipment = repository.findShipmentById(*cleanId);
+    return shipment != nullptr ? snapshotShipment(*shipment) : std::string{};
+}
+
+std::string snapshotExistingContainerOrEmpty(const IDataRepository& repository,
+                                             const std::string& rawContainerId) {
+    const std::optional<std::string> cleanId = text::tryNormalizeIdentifier(rawContainerId);
+    if (!cleanId.has_value()) {
+        return {};
+    }
+    const Container* container = repository.findContainerById(*cleanId);
+    return container != nullptr ? snapshotContainer(*container) : std::string{};
+}
+
+bool hasAnyAvailableContainer(const IDataRepository& repository) {
+    for (const Container* container : repository.getAllContainers()) {
+        if (container != nullptr && container->isAvailable()) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Đọc thời điểm hiện tại từ IClock an toàn (EC-3, C-49): không để ngoại lệ từ clock thoát ra ngoài.
+std::optional<DateTime> tryReadClockNow(const IClock& clock, std::string& outError) noexcept {
+    try {
+        return clock.now();
+    } catch (const std::exception& ex) {
+        outError = std::string("System clock unavailable or invalid timestamp (EC-3): ") + ex.what();
+        return std::nullopt;
+    } catch (...) {
+        outError = "System clock unavailable or invalid timestamp (EC-3).";
+        return std::nullopt;
+    }
+}
+
+// Tìm duy nhất 1 Tariff có hiệu lực tại effectiveAt cho cặp (shippingLineId, routeId) sau khi trim
+// (C-21A, C-24, C-25, EC-5). Trả nullptr + thông báo lỗi nếu có 0 hoặc >= 2 biểu phí khớp.
+const Tariff* findUniqueApplicableTariff(const IDataRepository& repository,
+                                         const std::string& shippingLineId,
+                                         const std::string& routeId,
+                                         const DateTime& effectiveAt,
+                                         std::string& outError) {
+    const std::string targetLine = text::trimAscii(shippingLineId);
+    const std::string targetRoute = text::trimAscii(routeId);
+
+    const Tariff* matched = nullptr;
+    std::size_t matchCount = 0;
+
+    for (const Tariff* tariff : repository.getAllTariffs()) {
+        if (tariff == nullptr) {
+            continue;
+        }
+        const std::string tariffLine = text::trimAscii(tariff->getShippingLineId());
+        const std::string tariffRoute = text::trimAscii(tariff->getRouteId());
+        if (tariffLine == targetLine &&
+            tariffRoute == targetRoute &&
+            effectiveAt >= tariff->getEffectiveFrom() &&
+            effectiveAt < tariff->getEffectiveTo()) {
+            matched = tariff;
+            ++matchCount;
+        }
+    }
+
+    if (matchCount == 0) {
+        outError = "No applicable Tariff found for shippingLine=" + targetLine +
+                   ", route=" + targetRoute + " at " + effectiveAt.toString() + ".";
+        return nullptr;
+    }
+    if (matchCount > 1) {
+        outError = "Ambiguous Tariff configuration: " + std::to_string(matchCount) +
+                   " active Tariffs match shippingLine=" + targetLine +
+                   ", route=" + targetRoute + " at " + effectiveAt.toString() + ".";
+        return nullptr;
+    }
+    return matched;
+}
+
 bool hasDebitNoteForShipmentIn(const std::vector<const DebitNote*>& debitNotes,
                                std::string_view shipmentId) noexcept {
     for (const DebitNote* dn : debitNotes) {
@@ -257,7 +363,8 @@ BookingShipmentResult finalizeCommittedAudit(
     Shipment shipment,
     const std::string& committedPrefix,
     const std::string& successMessage,
-    const std::string& undoRegistrationError = {}) {
+    const std::string& undoRegistrationError = {},
+    std::optional<std::string> nvctNotification = std::nullopt) {
     bool logged = false;
     std::string postCommitError;
     try {
@@ -300,7 +407,8 @@ BookingShipmentResult finalizeCommittedAudit(
         std::move(booking),
         std::move(shipment),
         true,
-        std::move(finalSuccessMessage));
+        std::move(finalSuccessMessage),
+        std::move(nvctNotification));
 }
 
 struct LoadedBookingShipmentPair {
@@ -341,13 +449,13 @@ LoadedBookingShipmentPair loadVerifiedBookingShipmentPair(
 
     if (existingBooking == nullptr || existingShipment == nullptr) {
         std::vector<AffectedObjectChange> affected;
+        const std::string bSnap = existingBooking != nullptr ? snapshotBooking(*existingBooking) : "";
+        const std::string sSnap = existingShipment != nullptr ? snapshotShipment(*existingShipment) : "";
         if (includeBookingInAudit) {
-            const std::string bSnap = existingBooking != nullptr ? snapshotBooking(*existingBooking) : "";
-            const std::string sSnap = existingShipment != nullptr ? snapshotShipment(*existingShipment) : "";
             affected.emplace_back("Booking", id, bSnap, bSnap);
             affected.emplace_back("Shipment", id, sSnap, sSnap);
         } else {
-            affected.emplace_back("Shipment", id, "", "");
+            affected.emplace_back("Shipment", id, sSnap, sSnap);
         }
         loaded.errorResult = rejectWithAudit(
             auditLog,
@@ -449,27 +557,35 @@ BookingShipmentResult::BookingShipmentResult(BookingShipmentStatus status,
                                              std::optional<std::string> bookingId,
                                              std::optional<Booking> booking,
                                              std::optional<Shipment> shipment,
-                                             std::string message)
+                                             std::string message,
+                                             std::optional<std::string> nvctNotification)
     : status_(status),
       auditLogged_(auditLogged),
       bookingId_(std::move(bookingId)),
       booking_(std::move(booking)),
       shipment_(std::move(shipment)),
-      message_(std::move(message)) {}
+      message_(std::move(message)),
+      nvctNotification_(std::move(nvctNotification)) {}
 
 BookingShipmentResult BookingShipmentResult::success(std::string bookingId,
                                                      Booking booking,
                                                      Shipment shipment,
                                                      bool auditLogged,
-                                                     std::string message) {
+                                                     std::string message,
+                                                     std::optional<std::string> nvctNotification) {
     std::string cleanBookingId = text::requireIdentifier(bookingId, "bookingId");
     std::string validatedMessage = text::requireNonBlank(message, "message");
+    std::optional<std::string> validatedNotification;
+    if (nvctNotification.has_value()) {
+        validatedNotification = text::requireNonBlank(*nvctNotification, "nvctNotification");
+    }
     return BookingShipmentResult(BookingShipmentStatus::Succeeded,
                                  auditLogged,
                                  std::move(cleanBookingId),
                                  std::move(booking),
                                  std::move(shipment),
-                                 std::move(validatedMessage));
+                                 std::move(validatedMessage),
+                                 std::move(validatedNotification));
 }
 
 BookingShipmentResult BookingShipmentResult::failure(BookingShipmentStatus status,
@@ -488,7 +604,8 @@ BookingShipmentResult BookingShipmentResult::failure(BookingShipmentStatus statu
                                  std::move(bookingId),
                                  std::move(booking),
                                  std::move(shipment),
-                                 std::move(validatedMessage));
+                                 std::move(validatedMessage),
+                                 std::nullopt);
 }
 
 bool BookingShipmentResult::succeeded() const noexcept {
@@ -517,6 +634,10 @@ const std::optional<Shipment>& BookingShipmentResult::shipment() const noexcept 
 
 const std::string& BookingShipmentResult::message() const noexcept {
     return message_;
+}
+
+const std::optional<std::string>& BookingShipmentResult::nvctNotification() const noexcept {
+    return nvctNotification_;
 }
 
 // --- BookingListResult ---
@@ -600,6 +721,48 @@ const std::vector<Shipment>& ShipmentListResult::shipments() const noexcept {
 }
 
 const std::string& ShipmentListResult::message() const noexcept {
+    return message_;
+}
+
+// --- ContainerListResult ---
+
+ContainerListResult::ContainerListResult(BookingShipmentStatus status,
+                                         std::vector<Container> containers,
+                                         std::string message)
+    : status_(status),
+      containers_(std::move(containers)),
+      message_(std::move(message)) {}
+
+ContainerListResult ContainerListResult::success(std::vector<Container> containers,
+                                                 std::string message) {
+    std::string validatedMessage = text::requireNonBlank(message, "message");
+    return ContainerListResult(BookingShipmentStatus::Succeeded,
+                               std::move(containers),
+                               std::move(validatedMessage));
+}
+
+ContainerListResult ContainerListResult::failure(BookingShipmentStatus status,
+                                                 std::string message) {
+    if (status == BookingShipmentStatus::Succeeded) {
+        throw std::invalid_argument("ContainerListResult::failure cannot use Succeeded status.");
+    }
+    std::string validatedMessage = text::requireNonBlank(message, "message");
+    return ContainerListResult(status, {}, std::move(validatedMessage));
+}
+
+bool ContainerListResult::succeeded() const noexcept {
+    return status_ == BookingShipmentStatus::Succeeded;
+}
+
+BookingShipmentStatus ContainerListResult::status() const noexcept {
+    return status_;
+}
+
+const std::vector<Container>& ContainerListResult::containers() const noexcept {
+    return containers_;
+}
+
+const std::string& ContainerListResult::message() const noexcept {
     return message_;
 }
 
@@ -801,8 +964,20 @@ BookingShipmentResult BookingShipmentService::createBookingAndShipment(
             "ShippingLine " + *cleanLineId + " does not operate ShippingRoute " + *cleanRouteId + ".");
     }
 
-    // Tự sinh ID đồng bộ bookingId == shipmentId và mốc thời gian từ IClock (C-02, C-07, C-49).
-    const DateTime now = clock_.now();
+    // Tự sinh ID đồng bộ bookingId == shipmentId và mốc thời gian từ IClock (C-02, C-07, C-49, EC-3).
+    std::string clockError;
+    const std::optional<DateTime> nowOpt = tryReadClockNow(clock_, clockError);
+    if (!nowOpt.has_value()) {
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(Role::NVDH),
+            kOpCreateBookingShipment,
+            cleanCorrelationId,
+            BookingShipmentStatus::InvalidInput,
+            {AffectedObjectChange("Booking", *cleanCustomerId, "", "")},
+            clockError);
+    }
+    const DateTime now = *nowOpt;
     std::string generatedId;
     try {
         generatedId = generateUniqueBookingShipmentId();
@@ -914,6 +1089,103 @@ BookingShipmentResult BookingShipmentService::createBookingAndShipment(
         "Booking and Shipment created successfully.");
 }
 
+BookingShipmentResult BookingShipmentService::createBookingAndShipment(
+    const std::string& rawRoleCode,
+    const std::string& customerId,
+    const std::string& shippingLineId,
+    const std::string& routeId,
+    std::string_view rawCutOffTime,
+    const std::vector<RawCargoItemInput>& rawCargoItems,
+    const std::string& correlationId) {
+    const std::string cleanCorrelationId = text::requireNonBlank(correlationId, "correlationId");
+
+    // Kiểm tra quyền TRƯỚC phân tích input để bảo toàn phân quyền và truy vết AuditLog (EC-16, C-43).
+    const std::optional<Role> parsedRole = parseRole(rawRoleCode);
+    if (!parsedRole.has_value()) {
+        return rejectWithAudit(
+            auditLog_,
+            rawRoleCode,
+            kOpCreateBookingShipment,
+            cleanCorrelationId,
+            BookingShipmentStatus::Unauthorized,
+            {AffectedObjectChange("Booking", safeAuditObjectId(customerId), "", "")},
+            "Invalid or missing role code.");
+    }
+    if (*parsedRole != Role::NVDH) {
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(*parsedRole),
+            kOpCreateBookingShipment,
+            cleanCorrelationId,
+            BookingShipmentStatus::Unauthorized,
+            {AffectedObjectChange("Booking", safeAuditObjectId(customerId), "", "")},
+            "Only NVDH is authorized to create Booking and Shipment.");
+    }
+
+    const std::string auditObjId = safeAuditObjectId(customerId);
+    std::optional<DateTime> cutOffTime;
+    try {
+        cutOffTime = DateTime::parse(rawCutOffTime);
+    } catch (const std::exception& ex) {
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(Role::NVDH),
+            kOpCreateBookingShipment,
+            cleanCorrelationId,
+            BookingShipmentStatus::InvalidInput,
+            {AffectedObjectChange("Booking", auditObjId, "", "")},
+            std::string("Invalid cutOffTime format: ") + ex.what());
+    }
+
+    if (rawCargoItems.empty()) {
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(Role::NVDH),
+            kOpCreateBookingShipment,
+            cleanCorrelationId,
+            BookingShipmentStatus::InvalidInput,
+            {AffectedObjectChange("Booking", auditObjId, "", "")},
+            "Booking must contain at least one CargoItem.");
+    }
+
+    std::vector<CargoItem> cargoItems;
+    cargoItems.reserve(rawCargoItems.size());
+    for (std::size_t i = 0; i < rawCargoItems.size(); ++i) {
+        const RawCargoItemInput& rawItem = rawCargoItems[i];
+        const std::optional<std::int64_t> parsedAmount = text::tryParseStrictInt64(rawItem.rawAmount);
+        if (!parsedAmount.has_value()) {
+            return rejectWithAudit(
+                auditLog_,
+                roleToString(Role::NVDH),
+                kOpCreateBookingShipment,
+                cleanCorrelationId,
+                BookingShipmentStatus::InvalidInput,
+                {AffectedObjectChange("Booking", auditObjId, "", "")},
+                "Invalid integer amount for cargo item #" + std::to_string(i + 1) + ".");
+        }
+        try {
+            cargoItems.emplace_back(rawItem.productName, Money(*parsedAmount));
+        } catch (const std::invalid_argument& ex) {
+            return rejectWithAudit(
+                auditLog_,
+                roleToString(Role::NVDH),
+                kOpCreateBookingShipment,
+                cleanCorrelationId,
+                BookingShipmentStatus::InvalidInput,
+                {AffectedObjectChange("Booking", auditObjId, "", "")},
+                std::string("Invalid cargo item #") + std::to_string(i + 1) + ": " + ex.what());
+        }
+    }
+
+    return createBookingAndShipment(rawRoleCode,
+                                    customerId,
+                                    shippingLineId,
+                                    routeId,
+                                    *cutOffTime,
+                                    cargoItems,
+                                    cleanCorrelationId);
+}
+
 BookingShipmentResult BookingShipmentService::assignContainer(
     const std::string& rawRoleCode,
     const std::string& shipmentId,
@@ -921,26 +1193,28 @@ BookingShipmentResult BookingShipmentService::assignContainer(
     const std::string& correlationId) {
     const std::string cleanCorrelationId = text::requireNonBlank(correlationId, "correlationId");
 
-    // Kiểm tra quyền: chỉ NVDH được gắn container (C-41).
+    // 1. Kiểm tra quyền: chỉ NVDH được gắn container (C-41, C-46).
     const std::optional<Role> parsedRole = parseRole(rawRoleCode);
     if (!parsedRole.has_value()) {
+        const std::string existingSnap = snapshotExistingShipmentOrEmpty(repository_, shipmentId);
         return rejectWithAudit(
             auditLog_,
             rawRoleCode,
             kOpAssignContainer,
             cleanCorrelationId,
             BookingShipmentStatus::Unauthorized,
-            {AffectedObjectChange("Shipment", safeAuditObjectId(shipmentId), "", "")},
+            {AffectedObjectChange("Shipment", safeAuditObjectId(shipmentId), existingSnap, existingSnap)},
             "Invalid or missing role code.");
     }
     if (*parsedRole != Role::NVDH) {
+        const std::string existingSnap = snapshotExistingShipmentOrEmpty(repository_, shipmentId);
         return rejectWithAudit(
             auditLog_,
             roleToString(*parsedRole),
             kOpAssignContainer,
             cleanCorrelationId,
             BookingShipmentStatus::Unauthorized,
-            {AffectedObjectChange("Shipment", safeAuditObjectId(shipmentId), "", "")},
+            {AffectedObjectChange("Shipment", safeAuditObjectId(shipmentId), existingSnap, existingSnap)},
             "Only NVDH is authorized to assign a container.");
     }
 
@@ -958,16 +1232,21 @@ BookingShipmentResult BookingShipmentService::assignContainer(
 
     const std::optional<std::string> cleanContainerId = text::tryNormalizeIdentifier(containerId);
     if (!cleanContainerId.has_value()) {
+        const std::string existingSnap = snapshotExistingShipmentOrEmpty(repository_, *cleanShipmentId);
         return rejectWithAudit(
             auditLog_,
             roleToString(Role::NVDH),
             kOpAssignContainer,
             cleanCorrelationId,
             BookingShipmentStatus::InvalidInput,
-            {AffectedObjectChange("Container", "UNKNOWN", "", "")},
+            {
+                AffectedObjectChange("Shipment", *cleanShipmentId, existingSnap, existingSnap),
+                AffectedObjectChange("Container", "UNKNOWN", "", "")
+            },
             "containerId must not be empty or contain internal whitespace.");
     }
 
+    // 2. Kiểm tra cặp Booking/Shipment tồn tại và nhất quán.
     LoadedBookingShipmentPair loaded = loadVerifiedBookingShipmentPair(
         repository_, auditLog_, kOpAssignContainer, cleanCorrelationId, *cleanShipmentId, false);
     if (loaded.errorResult.has_value()) {
@@ -978,6 +1257,82 @@ BookingShipmentResult BookingShipmentService::assignContainer(
     const std::string shipmentBeforeSnap = std::move(loaded.shipmentBeforeSnap);
     Shipment updatedShipment = std::move(*loaded.shipment);
 
+    const std::string preContainerSnap = snapshotExistingContainerOrEmpty(repository_, *cleanContainerId);
+
+    // 3. Kiểm tra trạng thái BookingIssued, chưa có container và chưa có DebitNote TRƯỚC EC-7.
+    if (updatedShipment.getStatus() != ShipmentStatus::BookingIssued) {
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(Role::NVDH),
+            kOpAssignContainer,
+            cleanCorrelationId,
+            BookingShipmentStatus::InvalidStateTransition,
+            {
+                AffectedObjectChange("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentBeforeSnap),
+                AffectedObjectChange("Container", *cleanContainerId, preContainerSnap, preContainerSnap)
+            },
+            "Container can only be assigned when Shipment is BookingIssued.");
+    }
+
+    if (updatedShipment.getContainerId().has_value()) {
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(Role::NVDH),
+            kOpAssignContainer,
+            cleanCorrelationId,
+            BookingShipmentStatus::InvalidStateTransition,
+            {
+                AffectedObjectChange("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentBeforeSnap),
+                AffectedObjectChange("Container", *cleanContainerId, preContainerSnap, preContainerSnap)
+            },
+            "Shipment already has an assigned container.");
+    }
+
+    if (hasAnyDebitNoteForShipment(repository_, *cleanShipmentId)) {
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(Role::NVDH),
+            kOpAssignContainer,
+            cleanCorrelationId,
+            BookingShipmentStatus::InvalidStateTransition,
+            {
+                AffectedObjectChange("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentBeforeSnap),
+                AffectedObjectChange("Container", *cleanContainerId, preContainerSnap, preContainerSnap)
+            },
+            "Cannot assign container because a DebitNote already exists for this Shipment.");
+    }
+
+    const ShippingRoute* route = repository_.findShippingRouteById(updatedShipment.getRouteId());
+    if (route == nullptr || !route->isOperatedBy(updatedShipment.getShippingLineId())) {
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(Role::NVDH),
+            kOpAssignContainer,
+            cleanCorrelationId,
+            BookingShipmentStatus::DataInconsistency,
+            {
+                AffectedObjectChange("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentBeforeSnap),
+                AffectedObjectChange("Container", *cleanContainerId, preContainerSnap, preContainerSnap)
+            },
+            "ShippingRoute missing or not operated by Shipment shippingLineId.");
+    }
+
+    // 4. EC-7: Kiểm tra còn vỏ container nào Sẵn sàng trong bãi hay không sau các tiền điều kiện trên.
+    if (!hasAnyAvailableContainer(repository_)) {
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(Role::NVDH),
+            kOpAssignContainer,
+            cleanCorrelationId,
+            BookingShipmentStatus::NoAvailableContainer,
+            {
+                AffectedObjectChange("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentBeforeSnap),
+                AffectedObjectChange("Container", *cleanContainerId, preContainerSnap, preContainerSnap)
+            },
+            "No available container in yard to allocate (EC-7).");
+    }
+
+    // 5. Tìm và xác thực Container cụ thể được chọn (EC-6).
     const Container* existingContainer = repository_.findContainerById(*cleanContainerId);
     if (existingContainer == nullptr) {
         return rejectWithAudit(
@@ -995,35 +1350,6 @@ BookingShipmentResult BookingShipmentService::assignContainer(
 
     const std::string containerBeforeSnap = snapshotContainer(*existingContainer);
     Container updatedContainer = *existingContainer;
-
-    const ShippingRoute* route = repository_.findShippingRouteById(updatedShipment.getRouteId());
-    if (route == nullptr || !route->isOperatedBy(updatedShipment.getShippingLineId())) {
-        return rejectWithAudit(
-            auditLog_,
-            roleToString(Role::NVDH),
-            kOpAssignContainer,
-            cleanCorrelationId,
-            BookingShipmentStatus::DataInconsistency,
-            {
-                AffectedObjectChange("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentBeforeSnap),
-                AffectedObjectChange("Container", *cleanContainerId, containerBeforeSnap, containerBeforeSnap)
-            },
-            "ShippingRoute missing or not operated by Shipment shippingLineId.");
-    }
-
-    if (hasAnyDebitNoteForShipment(repository_, *cleanShipmentId)) {
-        return rejectWithAudit(
-            auditLog_,
-            roleToString(Role::NVDH),
-            kOpAssignContainer,
-            cleanCorrelationId,
-            BookingShipmentStatus::InvalidStateTransition,
-            {
-                AffectedObjectChange("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentBeforeSnap),
-                AffectedObjectChange("Container", *cleanContainerId, containerBeforeSnap, containerBeforeSnap)
-            },
-            "Cannot assign container because a DebitNote already exists for this Shipment.");
-    }
 
     try {
         updatedShipment.assignContainer(*cleanContainerId);
@@ -1111,26 +1437,28 @@ BookingShipmentResult BookingShipmentService::advanceShipmentStatus(
     const std::string& correlationId) {
     const std::string cleanCorrelationId = text::requireNonBlank(correlationId, "correlationId");
 
-    // Kiểm tra quyền: chỉ NVDH được chuyển trạng thái vận hành Shipment.
+    // Kiểm tra quyền: chỉ NVDH được chuyển trạng thái vận hành Shipment (C-41, C-46).
     const std::optional<Role> parsedRole = parseRole(rawRoleCode);
     if (!parsedRole.has_value()) {
+        const std::string existingSnap = snapshotExistingShipmentOrEmpty(repository_, shipmentId);
         return rejectWithAudit(
             auditLog_,
             rawRoleCode,
             kOpAdvanceShipmentStatus,
             cleanCorrelationId,
             BookingShipmentStatus::Unauthorized,
-            {AffectedObjectChange("Shipment", safeAuditObjectId(shipmentId), "", "")},
+            {AffectedObjectChange("Shipment", safeAuditObjectId(shipmentId), existingSnap, existingSnap)},
             "Invalid or missing role code.");
     }
     if (*parsedRole != Role::NVDH) {
+        const std::string existingSnap = snapshotExistingShipmentOrEmpty(repository_, shipmentId);
         return rejectWithAudit(
             auditLog_,
             roleToString(*parsedRole),
             kOpAdvanceShipmentStatus,
             cleanCorrelationId,
             BookingShipmentStatus::Unauthorized,
-            {AffectedObjectChange("Shipment", safeAuditObjectId(shipmentId), "", "")},
+            {AffectedObjectChange("Shipment", safeAuditObjectId(shipmentId), existingSnap, existingSnap)},
             "Only NVDH is authorized to advance Shipment status.");
     }
 
@@ -1147,13 +1475,14 @@ BookingShipmentResult BookingShipmentService::advanceShipmentStatus(
     }
 
     if (!isValidShipmentStatus(nextStatus)) {
+        const std::string existingSnap = snapshotExistingShipmentOrEmpty(repository_, *cleanShipmentId);
         return rejectWithAudit(
             auditLog_,
             roleToString(Role::NVDH),
             kOpAdvanceShipmentStatus,
             cleanCorrelationId,
             BookingShipmentStatus::InvalidInput,
-            {AffectedObjectChange("Shipment", *cleanShipmentId, "", "")},
+            {AffectedObjectChange("Shipment", *cleanShipmentId, existingSnap, existingSnap)},
             "Invalid target ShipmentStatus.");
     }
 
@@ -1167,7 +1496,19 @@ BookingShipmentResult BookingShipmentService::advanceShipmentStatus(
     const std::string shipmentBeforeSnap = std::move(loaded.shipmentBeforeSnap);
     Shipment updatedShipment = std::move(*loaded.shipment);
 
-    const DateTime now = clock_.now();
+    std::string clockError;
+    const std::optional<DateTime> nowOpt = tryReadClockNow(clock_, clockError);
+    if (!nowOpt.has_value()) {
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(Role::NVDH),
+            kOpAdvanceShipmentStatus,
+            cleanCorrelationId,
+            BookingShipmentStatus::InvalidInput,
+            {AffectedObjectChange("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentBeforeSnap)},
+            clockError);
+    }
+    const DateTime now = *nowOpt;
     try {
         updatedShipment.advanceStatus(nextStatus, now);
     } catch (const std::invalid_argument& ex) {
@@ -1241,6 +1582,12 @@ BookingShipmentResult BookingShipmentService::advanceShipmentStatus(
             std::string("Failed to persist Shipment status update: ") + ex.what());
     }
 
+    std::optional<std::string> nvctNotice;
+    if (nextStatus == ShipmentStatus::Completed) {
+        nvctNotice = "NVCT notification: Shipment " + *cleanShipmentId +
+                     " has completed transport and is ready for cost aggregation and Debit Note creation.";
+    }
+
     return finalizeCommittedAudit(
         auditLog_,
         kOpAdvanceShipmentStatus,
@@ -1251,36 +1598,99 @@ BookingShipmentResult BookingShipmentService::advanceShipmentStatus(
         std::move(bookingCopy),
         std::move(updatedShipment),
         "Shipment status persisted in repository",
-        "Shipment status advanced successfully.");
+        "Shipment status advanced successfully.",
+        {},
+        std::move(nvctNotice));
+}
+
+BookingShipmentResult BookingShipmentService::advanceShipmentStatus(
+    const std::string& rawRoleCode,
+    const std::string& shipmentId,
+    std::string_view rawNextStatus,
+    const std::string& correlationId) {
+    const std::string cleanCorrelationId = text::requireNonBlank(correlationId, "correlationId");
+
+    // Kiểm tra quyền TRƯỚC phân tích trạng thái để bảo toàn phân quyền và AuditLog (EC-16, C-46).
+    const std::optional<Role> parsedRole = parseRole(rawRoleCode);
+    if (!parsedRole.has_value()) {
+        const std::string existingSnap = snapshotExistingShipmentOrEmpty(repository_, shipmentId);
+        return rejectWithAudit(
+            auditLog_,
+            rawRoleCode,
+            kOpAdvanceShipmentStatus,
+            cleanCorrelationId,
+            BookingShipmentStatus::Unauthorized,
+            {AffectedObjectChange("Shipment", safeAuditObjectId(shipmentId), existingSnap, existingSnap)},
+            "Invalid or missing role code.");
+    }
+    if (*parsedRole != Role::NVDH) {
+        const std::string existingSnap = snapshotExistingShipmentOrEmpty(repository_, shipmentId);
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(*parsedRole),
+            kOpAdvanceShipmentStatus,
+            cleanCorrelationId,
+            BookingShipmentStatus::Unauthorized,
+            {AffectedObjectChange("Shipment", safeAuditObjectId(shipmentId), existingSnap, existingSnap)},
+            "Only NVDH is authorized to advance Shipment status.");
+    }
+
+    const std::optional<std::string> cleanShipmentId = text::tryNormalizeIdentifier(shipmentId);
+    if (!cleanShipmentId.has_value()) {
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(Role::NVDH),
+            kOpAdvanceShipmentStatus,
+            cleanCorrelationId,
+            BookingShipmentStatus::InvalidInput,
+            {AffectedObjectChange("Shipment", "UNKNOWN", "", "")},
+            "shipmentId must not be empty or contain internal whitespace.");
+    }
+
+    const std::optional<ShipmentStatus> parsedStatus = parseShipmentStatus(rawNextStatus);
+    if (!parsedStatus.has_value()) {
+        const std::string existingSnap = snapshotExistingShipmentOrEmpty(repository_, *cleanShipmentId);
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(Role::NVDH),
+            kOpAdvanceShipmentStatus,
+            cleanCorrelationId,
+            BookingShipmentStatus::InvalidInput,
+            {AffectedObjectChange("Shipment", *cleanShipmentId, existingSnap, existingSnap)},
+            "Invalid target ShipmentStatus code: " + std::string(rawNextStatus));
+    }
+
+    return advanceShipmentStatus(rawRoleCode, *cleanShipmentId, *parsedStatus, cleanCorrelationId);
 }
 
 BookingShipmentResult BookingShipmentService::cancelBookingAndShipment(
     const std::string& rawRoleCode,
     const std::string& bookingId,
-    const Money& cancellationFee,
     const std::string& correlationId) {
     const std::string cleanCorrelationId = text::requireNonBlank(correlationId, "correlationId");
 
-    // Kiểm tra quyền: chỉ NVDH được hủy Booking & Shipment.
+    // Kiểm tra quyền: chỉ NVDH được hủy Booking & Shipment (C-41, C-46).
     const std::optional<Role> parsedRole = parseRole(rawRoleCode);
     if (!parsedRole.has_value()) {
+        const std::string existingSnap = snapshotExistingBookingOrEmpty(repository_, bookingId);
         return rejectWithAudit(
             auditLog_,
             rawRoleCode,
             kOpCancelBookingShipment,
             cleanCorrelationId,
             BookingShipmentStatus::Unauthorized,
-            {AffectedObjectChange("Booking", safeAuditObjectId(bookingId), "", "")},
+            {AffectedObjectChange("Booking", safeAuditObjectId(bookingId), existingSnap, existingSnap)},
             "Invalid or missing role code.");
     }
     if (*parsedRole != Role::NVDH) {
+        const std::string existingSnap = snapshotExistingBookingOrEmpty(repository_, bookingId);
         return rejectWithAudit(
             auditLog_,
             roleToString(*parsedRole),
             kOpCancelBookingShipment,
             cleanCorrelationId,
             BookingShipmentStatus::Unauthorized,
-            {AffectedObjectChange("Booking", safeAuditObjectId(bookingId), "", "")},
+            {AffectedObjectChange("Booking", safeAuditObjectId(bookingId), existingSnap, existingSnap)},
             "Only NVDH is authorized to cancel Booking and Shipment.");
     }
 
@@ -1321,7 +1731,109 @@ BookingShipmentResult BookingShipmentService::cancelBookingAndShipment(
             "Cannot cancel Booking/Shipment because a DebitNote already exists.");
     }
 
-    const DateTime now = clock_.now();
+    // Kiểm tra trạng thái hợp lệ trước khi tra Tariff (EC-4: đã hủy hoặc đã rời cảng).
+    if (updatedBooking.getStatus() != BookingStatus::Issued ||
+        updatedShipment.getStatus() != ShipmentStatus::BookingIssued) {
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(Role::NVDH),
+            kOpCancelBookingShipment,
+            cleanCorrelationId,
+            BookingShipmentStatus::InvalidStateTransition,
+            {
+                AffectedObjectChange("Booking", *cleanBookingId, bookingBeforeSnap, bookingBeforeSnap),
+                AffectedObjectChange("Shipment", *cleanBookingId, shipmentBeforeSnap, shipmentBeforeSnap)
+            },
+            "Booking and Shipment can only be cancelled from Issued/BookingIssued status.");
+    }
+
+    std::string clockError;
+    const std::optional<DateTime> nowOpt = tryReadClockNow(clock_, clockError);
+    if (!nowOpt.has_value()) {
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(Role::NVDH),
+            kOpCancelBookingShipment,
+            cleanCorrelationId,
+            BookingShipmentStatus::InvalidInput,
+            {
+                AffectedObjectChange("Booking", *cleanBookingId, bookingBeforeSnap, bookingBeforeSnap),
+                AffectedObjectChange("Shipment", *cleanBookingId, shipmentBeforeSnap, shipmentBeforeSnap)
+            },
+            clockError);
+    }
+    const DateTime now = *nowOpt;
+
+    if (now < updatedShipment.getCreatedAt()) {
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(Role::NVDH),
+            kOpCancelBookingShipment,
+            cleanCorrelationId,
+            BookingShipmentStatus::InvalidInput,
+            {
+                AffectedObjectChange("Booking", *cleanBookingId, bookingBeforeSnap, bookingBeforeSnap),
+                AffectedObjectChange("Shipment", *cleanBookingId, shipmentBeforeSnap, shipmentBeforeSnap)
+            },
+            "cancelledAt must not be earlier than createdAt.");
+    }
+
+    // Tự động tra biểu phí hủy duy nhất theo hãng, tuyến và thời điểm hủy qua IClock (C-19A, C-21A, C-25, EC-5).
+    std::string tariffError;
+    const Tariff* applicableTariff = findUniqueApplicableTariff(
+        repository_,
+        updatedBooking.getShippingLineId(),
+        updatedBooking.getRouteId(),
+        now,
+        tariffError);
+    if (applicableTariff == nullptr) {
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(Role::NVDH),
+            kOpCancelBookingShipment,
+            cleanCorrelationId,
+            BookingShipmentStatus::TariffNotFound,
+            {
+                AffectedObjectChange("Booking", *cleanBookingId, bookingBeforeSnap, bookingBeforeSnap),
+                AffectedObjectChange("Shipment", *cleanBookingId, shipmentBeforeSnap, shipmentBeforeSnap)
+            },
+            "Cannot determine cancellation fee (C-19A/C-25): " + tariffError);
+    }
+
+    Money cancellationFee(0);
+    try {
+        cancellationFee = applicableTariff->lookupCancellationFee(
+            applicableTariff->getShippingLineId(),
+            applicableTariff->getRouteId(),
+            now,
+            updatedBooking.getCutOffTime());
+    } catch (const std::exception& ex) {
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(Role::NVDH),
+            kOpCancelBookingShipment,
+            cleanCorrelationId,
+            BookingShipmentStatus::TariffNotFound,
+            {
+                AffectedObjectChange("Booking", *cleanBookingId, bookingBeforeSnap, bookingBeforeSnap),
+                AffectedObjectChange("Shipment", *cleanBookingId, shipmentBeforeSnap, shipmentBeforeSnap)
+            },
+            std::string("Cannot determine cancellation fee from Tariff (C-19A/C-25): ") + ex.what());
+    }
+    if (!(cancellationFee > Money(0))) {
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(Role::NVDH),
+            kOpCancelBookingShipment,
+            cleanCorrelationId,
+            BookingShipmentStatus::TariffNotFound,
+            {
+                AffectedObjectChange("Booking", *cleanBookingId, bookingBeforeSnap, bookingBeforeSnap),
+                AffectedObjectChange("Shipment", *cleanBookingId, shipmentBeforeSnap, shipmentBeforeSnap)
+            },
+            "Cancellation fee resolved from Tariff must be strictly positive (C-25).");
+    }
+
     try {
         updatedBooking.cancel();
         updatedShipment.cancel(cancellationFee, now);
@@ -1430,6 +1942,11 @@ BookingShipmentResult BookingShipmentService::cancelBookingAndShipment(
             failedObjects.emplace_back("Container", releasePlan.releasedContainer->getContainerId(),
                                        releasePlan.containerBeforeSnap, releasePlan.containerBeforeSnap);
         }
+        if (const CustomerOperation* existingOp = repository_.findCustomerOperationById(*cleanBookingId);
+            existingOp != nullptr) {
+            const std::string opSnap = snapshotCustomerOperation(*existingOp);
+            failedObjects.emplace_back("CustomerOperation", *cleanBookingId, opSnap, opSnap);
+        }
         return rejectWithAudit(
             auditLog_,
             roleToString(Role::NVDH),
@@ -1439,6 +1956,11 @@ BookingShipmentResult BookingShipmentService::cancelBookingAndShipment(
             std::move(failedObjects),
             syncFailureReason);
     }
+
+    std::string nvctCancelNotice =
+        "NVCT notification: Booking/Shipment " + *cleanBookingId +
+        " has been cancelled (cancellationFee=" + std::to_string(cancellationFee.getValue()) +
+        ") and is ready for Debit Note creation.";
 
     return finalizeCommittedAudit(
         auditLog_,
@@ -1450,38 +1972,41 @@ BookingShipmentResult BookingShipmentService::cancelBookingAndShipment(
         std::move(updatedBooking),
         std::move(updatedShipment),
         "Booking and Shipment cancelled in repository",
-        "Booking and Shipment cancelled successfully.");
+        "Booking and Shipment cancelled successfully.",
+        {},
+        std::move(nvctCancelNotice));
 }
 
 BookingShipmentResult BookingShipmentService::recordSurcharge(
     const std::string& rawRoleCode,
     const std::string& shipmentId,
     SurchargeType surchargeType,
-    const Money& amount,
     const std::optional<std::string>& description,
     const std::string& correlationId) {
     const std::string cleanCorrelationId = text::requireNonBlank(correlationId, "correlationId");
 
-    // Kiểm tra quyền: chỉ NVDH được ghi nhận phụ phí phát sinh (C-24, YCTC5).
+    // Kiểm tra quyền: chỉ NVDH được ghi nhận phụ phí phát sinh (C-24, C-46, YCTC5).
     const std::optional<Role> parsedRole = parseRole(rawRoleCode);
     if (!parsedRole.has_value()) {
+        const std::string existingSnap = snapshotExistingShipmentOrEmpty(repository_, shipmentId);
         return rejectWithAudit(
             auditLog_,
             rawRoleCode,
             kOpRecordSurcharge,
             cleanCorrelationId,
             BookingShipmentStatus::Unauthorized,
-            {AffectedObjectChange("Shipment", safeAuditObjectId(shipmentId), "", "")},
+            {AffectedObjectChange("Shipment", safeAuditObjectId(shipmentId), existingSnap, existingSnap)},
             "Invalid or missing role code.");
     }
     if (*parsedRole != Role::NVDH) {
+        const std::string existingSnap = snapshotExistingShipmentOrEmpty(repository_, shipmentId);
         return rejectWithAudit(
             auditLog_,
             roleToString(*parsedRole),
             kOpRecordSurcharge,
             cleanCorrelationId,
             BookingShipmentStatus::Unauthorized,
-            {AffectedObjectChange("Shipment", safeAuditObjectId(shipmentId), "", "")},
+            {AffectedObjectChange("Shipment", safeAuditObjectId(shipmentId), existingSnap, existingSnap)},
             "Only NVDH is authorized to record Shipment surcharges.");
     }
 
@@ -1498,13 +2023,14 @@ BookingShipmentResult BookingShipmentService::recordSurcharge(
     }
 
     if (!isValidSurchargeType(surchargeType)) {
+        const std::string existingSnap = snapshotExistingShipmentOrEmpty(repository_, *cleanShipmentId);
         return rejectWithAudit(
             auditLog_,
             roleToString(Role::NVDH),
             kOpRecordSurcharge,
             cleanCorrelationId,
             BookingShipmentStatus::InvalidInput,
-            {AffectedObjectChange("Shipment", *cleanShipmentId, "", "")},
+            {AffectedObjectChange("Shipment", *cleanShipmentId, existingSnap, existingSnap)},
             "SurchargeType is outside the closed SSOT catalog (THC, SealFee, BillOfLadingFee).");
     }
 
@@ -1529,9 +2055,104 @@ BookingShipmentResult BookingShipmentService::recordSurcharge(
             "Cannot record surcharge because a DebitNote already exists for this Shipment.");
     }
 
-    const DateTime now = clock_.now();
+    // Kiểm tra trạng thái Cancelled & trùng loại phụ phí trước khi tra Tariff (C-24).
+    if (updatedShipment.getStatus() == ShipmentStatus::Cancelled) {
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(Role::NVDH),
+            kOpRecordSurcharge,
+            cleanCorrelationId,
+            BookingShipmentStatus::InvalidStateTransition,
+            {AffectedObjectChange("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentBeforeSnap)},
+            "Cannot add surcharge to a Cancelled Shipment.");
+    }
+    for (const SurchargeRecord& existing : updatedShipment.getSurcharges()) {
+        if (existing.getSurchargeType() == surchargeType) {
+            return rejectWithAudit(
+                auditLog_,
+                roleToString(Role::NVDH),
+                kOpRecordSurcharge,
+                cleanCorrelationId,
+                BookingShipmentStatus::InvalidStateTransition,
+                {AffectedObjectChange("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentBeforeSnap)},
+                "Duplicate SurchargeType on the same Shipment.");
+        }
+    }
+
+    std::string clockError;
+    const std::optional<DateTime> nowOpt = tryReadClockNow(clock_, clockError);
+    if (!nowOpt.has_value()) {
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(Role::NVDH),
+            kOpRecordSurcharge,
+            cleanCorrelationId,
+            BookingShipmentStatus::InvalidInput,
+            {AffectedObjectChange("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentBeforeSnap)},
+            clockError);
+    }
+    const DateTime now = *nowOpt;
+
+    if (now < updatedShipment.getCreatedAt()) {
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(Role::NVDH),
+            kOpRecordSurcharge,
+            cleanCorrelationId,
+            BookingShipmentStatus::InvalidInput,
+            {AffectedObjectChange("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentBeforeSnap)},
+            "Surcharge recordedAt must not be earlier than Shipment createdAt.");
+    }
+
+    // Tự động tra mức phụ phí duy nhất từ Tariff tại thời điểm ghi nhận (C-21A, C-24, C-49).
+    std::string tariffError;
+    const Tariff* applicableTariff = findUniqueApplicableTariff(
+        repository_,
+        updatedShipment.getShippingLineId(),
+        updatedShipment.getRouteId(),
+        now,
+        tariffError);
+    if (applicableTariff == nullptr) {
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(Role::NVDH),
+            kOpRecordSurcharge,
+            cleanCorrelationId,
+            BookingShipmentStatus::TariffNotFound,
+            {AffectedObjectChange("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentBeforeSnap)},
+            "Cannot determine surcharge amount (C-21A/C-24): " + tariffError);
+    }
+
+    Money resolvedAmount(0);
     try {
-        const SurchargeRecord record(surchargeType, amount, now, description);
+        resolvedAmount = applicableTariff->lookupSurcharge(
+            surchargeType,
+            applicableTariff->getShippingLineId(),
+            applicableTariff->getRouteId(),
+            now);
+    } catch (const std::exception& ex) {
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(Role::NVDH),
+            kOpRecordSurcharge,
+            cleanCorrelationId,
+            BookingShipmentStatus::TariffNotFound,
+            {AffectedObjectChange("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentBeforeSnap)},
+            std::string("Cannot determine surcharge amount from Tariff (C-21A/C-24): ") + ex.what());
+    }
+    if (!(resolvedAmount > Money(0))) {
+        return rejectWithAudit(
+            auditLog_,
+            roleToString(Role::NVDH),
+            kOpRecordSurcharge,
+            cleanCorrelationId,
+            BookingShipmentStatus::TariffNotFound,
+            {AffectedObjectChange("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentBeforeSnap)},
+            "Surcharge amount resolved from Tariff must be strictly positive (C-24).");
+    }
+
+    try {
+        const SurchargeRecord record(surchargeType, resolvedAmount, now, description);
         updatedShipment.addSurcharge(record);
     } catch (const std::invalid_argument& ex) {
         return rejectWithAudit(
@@ -1600,43 +2221,45 @@ BookingShipmentResult BookingShipmentService::recordSurcharge(
     const std::string& rawRoleCode,
     const std::string& shipmentId,
     std::string_view rawSurchargeTypeCode,
-    const Money& amount,
     const std::optional<std::string>& description,
     const std::string& correlationId) {
     const std::string cleanCorrelationId = text::requireNonBlank(correlationId, "correlationId");
 
-    // Kiểm tra quyền trước để bảo toàn thứ tự từ chối nhất quán (C-44).
+    // Kiểm tra quyền trước để bảo toàn thứ tự từ chối nhất quán (C-44, C-46).
     const std::optional<Role> parsedRole = parseRole(rawRoleCode);
     if (!parsedRole.has_value()) {
+        const std::string existingSnap = snapshotExistingShipmentOrEmpty(repository_, shipmentId);
         return rejectWithAudit(
             auditLog_,
             rawRoleCode,
             kOpRecordSurcharge,
             cleanCorrelationId,
             BookingShipmentStatus::Unauthorized,
-            {AffectedObjectChange("Shipment", safeAuditObjectId(shipmentId), "", "")},
+            {AffectedObjectChange("Shipment", safeAuditObjectId(shipmentId), existingSnap, existingSnap)},
             "Invalid or missing role code.");
     }
     if (*parsedRole != Role::NVDH) {
+        const std::string existingSnap = snapshotExistingShipmentOrEmpty(repository_, shipmentId);
         return rejectWithAudit(
             auditLog_,
             roleToString(*parsedRole),
             kOpRecordSurcharge,
             cleanCorrelationId,
             BookingShipmentStatus::Unauthorized,
-            {AffectedObjectChange("Shipment", safeAuditObjectId(shipmentId), "", "")},
+            {AffectedObjectChange("Shipment", safeAuditObjectId(shipmentId), existingSnap, existingSnap)},
             "Only NVDH is authorized to record Shipment surcharges.");
     }
 
     const std::optional<SurchargeType> parsedType = parseSurchargeType(rawSurchargeTypeCode);
     if (!parsedType.has_value()) {
+        const std::string existingSnap = snapshotExistingShipmentOrEmpty(repository_, shipmentId);
         return rejectWithAudit(
             auditLog_,
             roleToString(Role::NVDH),
             kOpRecordSurcharge,
             cleanCorrelationId,
             BookingShipmentStatus::InvalidInput,
-            {AffectedObjectChange("Shipment", safeAuditObjectId(shipmentId), "", "")},
+            {AffectedObjectChange("Shipment", safeAuditObjectId(shipmentId), existingSnap, existingSnap)},
             "Unsupported SurchargeType code (only THC, SealFee, BillOfLadingFee are allowed): " +
                 std::string(rawSurchargeTypeCode));
     }
@@ -1644,7 +2267,6 @@ BookingShipmentResult BookingShipmentService::recordSurcharge(
     return recordSurcharge(rawRoleCode,
                            shipmentId,
                            *parsedType,
-                           amount,
                            description,
                            cleanCorrelationId);
 }
@@ -1795,6 +2417,46 @@ ShipmentListResult BookingShipmentService::listShipments(
     });
 
     return ShipmentListResult::success(std::move(result), "Shipments retrieved successfully.");
+}
+
+ContainerListResult BookingShipmentService::listContainers(
+    const std::string& rawRoleCode,
+    const std::string& correlationId) const {
+    const std::string cleanCorrelationId = text::requireNonBlank(correlationId, "correlationId");
+
+    const std::optional<Role> parsedRole = parseRole(rawRoleCode);
+    if (!parsedRole.has_value()) {
+        const std::string reason = "Invalid or missing role code.";
+        bool logged = false;
+        try {
+            logged = auditLog_.recordFailure(
+                rawRoleCode,
+                kOpListContainers,
+                cleanCorrelationId,
+                {AffectedObjectChange("Container", "ALL", "", "")},
+                reason);
+        } catch (...) {
+            logged = false;
+        }
+        return ContainerListResult::failure(
+            BookingShipmentStatus::Unauthorized,
+            logged ? reason : reason + " (audit logging failed - EC-17)");
+    }
+
+    std::vector<Container> result;
+    const std::vector<const Container*> rawContainers = repository_.getAllContainers();
+    result.reserve(rawContainers.size());
+    for (const Container* item : rawContainers) {
+        if (item != nullptr) {
+            result.push_back(*item);
+        }
+    }
+
+    std::sort(result.begin(), result.end(), [](const Container& lhs, const Container& rhs) {
+        return lhs.getContainerId() < rhs.getContainerId();
+    });
+
+    return ContainerListResult::success(std::move(result), "Containers retrieved successfully.");
 }
 
 } // namespace logistics

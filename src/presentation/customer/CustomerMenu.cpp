@@ -67,7 +67,7 @@ std::optional<bool> readYesNo(std::istream& input,
 
 bool readCorrelationIdOrDefault(std::istream& input,
                                 std::ostream& output,
-                                const char* defaultValue,
+                                const std::string& defaultValue,
                                 std::string& outCorrelationId) {
     output << "Nhap correlationId (de trong = " << defaultValue << "): ";
     std::string raw;
@@ -90,6 +90,11 @@ CustomerMenu::CustomerMenu(CustomerProfileService& profileService,
                            CustomerOperationQueryService& operationQueryService) noexcept
     : profileService_(profileService),
       operationQueryService_(operationQueryService) {}
+
+std::string CustomerMenu::nextDefaultCorrelationId(const char* prefix) const {
+    ++correlationSequence_;
+    return std::string(prefix) + "-" + std::to_string(correlationSequence_);
+}
 
 void CustomerMenu::run(const std::string& rawRoleCode,
                        std::istream& input,
@@ -223,7 +228,8 @@ void CustomerMenu::handleCreateCustomer(const std::string& rawRoleCode,
         output << "\nDa huy thao tac do ket thuc luong nhap.\n";
         return;
     }
-    if (!readCorrelationIdOrDefault(input, output, "CREATE_CUSTOMER", correlationId)) {
+    if (!readCorrelationIdOrDefault(
+            input, output, nextDefaultCorrelationId("CREATE_CUSTOMER"), correlationId)) {
         return;
     }
 
@@ -281,7 +287,8 @@ void CustomerMenu::handleUpdateCustomer(const std::string& rawRoleCode,
     }
 
     std::string correlationId;
-    if (!readCorrelationIdOrDefault(input, output, "UPDATE_CUSTOMER", correlationId)) {
+    if (!readCorrelationIdOrDefault(
+            input, output, nextDefaultCorrelationId("UPDATE_CUSTOMER"), correlationId)) {
         return;
     }
 
@@ -305,7 +312,8 @@ void CustomerMenu::handleFindCustomer(const std::string& rawRoleCode,
         output << "\nDa huy thao tac do ket thuc luong nhap.\n";
         return;
     }
-    if (!readCorrelationIdOrDefault(input, output, "FIND_CUSTOMER", correlationId)) {
+    if (!readCorrelationIdOrDefault(
+            input, output, nextDefaultCorrelationId("FIND_CUSTOMER"), correlationId)) {
         return;
     }
 
@@ -322,7 +330,8 @@ void CustomerMenu::handleListCustomers(const std::string& rawRoleCode,
                                        std::istream& input,
                                        std::ostream& output) const {
     std::string correlationId;
-    if (!readCorrelationIdOrDefault(input, output, "LIST_CUSTOMERS", correlationId)) {
+    if (!readCorrelationIdOrDefault(
+            input, output, nextDefaultCorrelationId("LIST_CUSTOMERS"), correlationId)) {
         return;
     }
 
@@ -353,7 +362,8 @@ void CustomerMenu::handleQueryOperations(const std::string& rawRoleCode,
         output << "\nDa huy thao tac do ket thuc luong nhap.\n";
         return;
     }
-    if (!readCorrelationIdOrDefault(input, output, "QUERY_CUSTOMER_OPERATIONS", correlationId)) {
+    if (!readCorrelationIdOrDefault(
+            input, output, nextDefaultCorrelationId("QUERY_CUSTOMER_OPERATIONS"), correlationId)) {
         return;
     }
 

@@ -3,6 +3,7 @@
 #include "domain/customer/CustomerOperationQueryService.h"
 #include "domain/customer/CustomerProfileService.h"
 
+#include <cstdint>
 #include <iostream>
 #include <string>
 
@@ -57,8 +58,11 @@ private:
                                std::istream& input,
                                std::ostream& output) const;
 
+    std::string nextDefaultCorrelationId(const char* prefix) const;
+
     CustomerProfileService& profileService_;
     CustomerOperationQueryService& operationQueryService_;
+    mutable std::uint64_t correlationSequence_ = 0;
 };
 
 } // namespace logistics
