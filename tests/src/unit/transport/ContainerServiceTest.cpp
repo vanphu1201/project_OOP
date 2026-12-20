@@ -1,3 +1,5 @@
+#include "domain/booking/Shipment.h"
+#include "domain/common/DateTime.h"
 #include "domain/transport/ContainerService.h"
 #include "fakes/FakeDataRepository.h"
 
@@ -17,6 +19,9 @@ void testAllocateAndRelease() {
     service.registerContainer("C1", false);
     service.registerContainer("C_OOS", true);
 
+    Shipment s1("S1", "L1", "R1", DateTime(2026, 12, 20, 8, 0, 0));
+    repo.saveShipment(s1);
+
     bool threwOutOfService = false;
     try {
         service.allocateContainer("C_OOS", "R1", "S0");
@@ -34,6 +39,7 @@ void testAllocateAndRelease() {
     assert(threwReleaseIdle);
 
     service.allocateContainer("C1", "R1", "S1");
+    assert(repo.findShipmentById("S1")->getContainerId() == "C1");
 
     bool threwDuplicate = false;
     try {
@@ -52,7 +58,7 @@ void testAllocateAndRelease() {
     assert(threwMismatch);
 
     service.releaseContainer("C1", "S1");
-    // Chỉ có 1 container khả dụng là C1 (C_OOS đang OutOfService)
+    assert(!repo.findShipmentById("S1")->getContainerId().has_value());
     assert(service.listAvailableContainerIds().size() == 1);
 }
 
