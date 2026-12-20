@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string_view>
 
 namespace logistics {
@@ -27,6 +28,17 @@ constexpr std::string_view toString(BookingStatus status) noexcept {
             return "Cancelled";
     }
     return "";
+}
+
+// Phân tích chuỗi chuẩn hóa sang BookingStatus (khớp chính xác, không tự trim, phân biệt hoa thường).
+constexpr std::optional<BookingStatus> parseBookingStatus(std::string_view value) noexcept {
+    if (value == "Issued") {
+        return BookingStatus::Issued;
+    }
+    if (value == "Cancelled") {
+        return BookingStatus::Cancelled;
+    }
+    return std::nullopt;
 }
 
 } // namespace logistics
