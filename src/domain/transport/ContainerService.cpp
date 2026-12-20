@@ -7,6 +7,7 @@
 #include "domain/transport/ShippingLine.h"
 #include "domain/transport/ShippingRoute.h"
 
+#include <cstddef>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -27,7 +28,7 @@ std::string trimCopy(const std::string& s) {
 }
 
 std::string safeAuditId(const std::string& id) {
-    return id.empty() ? "(empty)" : id;
+    return id.empty() ? "(trong)" : id;
 }
 
 std::string joinStrings(const std::vector<std::string>& items) {
@@ -50,7 +51,7 @@ const char* containerStatusToString(ContainerStatus status) noexcept {
         case ContainerStatus::OutOfService:
             return "OutOfService";
     }
-    return "Unknown";
+    return "Khong xac dinh";
 }
 
 const char* shipmentStatusToString(ShipmentStatus status) noexcept {
@@ -66,7 +67,7 @@ const char* shipmentStatusToString(ShipmentStatus status) noexcept {
         case ShipmentStatus::Cancelled:
             return "Cancelled";
     }
-    return "Unknown";
+    return "Khong xac dinh";
 }
 
 std::string shippingLineSnapshot(const ShippingLine& line) {
@@ -107,13 +108,13 @@ void recordFailureSafe(AuditLog* auditLog,
     }
     try {
         const std::string safeOp = trimCopy(operationType).empty()
-                                       ? "TransportOperation"
+                                       ? "ThaoTacVanTai"
                                        : operationType;
         const std::string safeCorr = trimCopy(correlationId).empty()
-                                         ? "(empty)"
+                                         ? "(trong)"
                                          : correlationId;
         const std::string safeReason = trimCopy(reason).empty()
-                                           ? "Operation rejected"
+                                           ? "Thao tac bi tu choi"
                                            : reason;
         (void)auditLog->recordFailure(rawRoleCode, safeOp, safeCorr,
                                       std::move(changes), safeReason);
@@ -133,7 +134,7 @@ void recordSuccessOrThrow(AuditLog* auditLog,
     }
     if (!auditLog->recordSuccess(role, operationType, correlationId,
                                  actionKind, std::move(changes))) {
-        throw std::runtime_error("Failed to persist audit log for operation: " +
+        throw std::runtime_error("Khong ghi duoc nhat ky kiem toan (audit log) cho thao tac: " +
                                  operationType);
     }
 }
@@ -147,15 +148,16 @@ Role requireNvdhOrReject(AuditLog* auditLog,
                          const std::string& currentSnapshot) {
     const std::optional<Role> parsed = parseRole(rawRoleCode);
     if (!parsed.has_value()) {
-        const std::string reason = "Invalid role code for " + operationType;
+        const std::string reason = "Ma vai tro khong hop le cho thao tac: " + operationType;
         recordFailureSafe(auditLog, rawRoleCode, operationType, correlationId,
                           {AffectedObjectChange(objectType, objectId,
                                                 currentSnapshot, currentSnapshot)},
                           reason);
-        throw std::logic_error(reason + ": " + rawRoleCode);
+        throw std::logic_error(reason + " (" + rawRoleCode + ")");
     }
     if (*parsed != Role::NVDH) {
-        const std::string reason = "Access denied: only NVDH can execute " + operationType;
+        const std::string reason = "Tu choi truy cap: chi NVDH moi duoc thuc hien thao tac " +
+                                   operationType;
         recordFailureSafe(auditLog, rawRoleCode, operationType, correlationId,
                           {AffectedObjectChange(objectType, objectId,
                                                 currentSnapshot, currentSnapshot)},
@@ -185,13 +187,13 @@ void ContainerService::registerShippingLine(
         "ShippingLine", safeId, existingSnap);
 
     if (id.empty()) {
-        const std::string reason = "shippingLineId must not be empty";
+        const std::string reason = "Ma hang van chuyen khong duoc de trong";
         recordFailureSafe(auditLog_, rawRoleCode, "RegisterShippingLine", safeId,
                           {AffectedObjectChange("ShippingLine", safeId, "", "")}, reason);
         throw std::invalid_argument(reason);
     }
     if (existing != nullptr) {
-        const std::string reason = "ShippingLine already exists: " + id;
+        const std::string reason = "Hang van chuyen da ton tai: " + id;
         recordFailureSafe(auditLog_, rawRoleCode, "RegisterShippingLine", id,
                           {AffectedObjectChange("ShippingLine", id, existingSnap, existingSnap)},
                           reason);
@@ -240,13 +242,13 @@ void ContainerService::registerShippingRoute(
         "ShippingRoute", safeId, existingSnap);
 
     if (id.empty()) {
-        const std::string reason = "shippingRouteId must not be empty";
+        const std::string reason = "Ma tuyen van chuyen khong duoc de trong";
         recordFailureSafe(auditLog_, rawRoleCode, "RegisterShippingRoute", safeId,
                           {AffectedObjectChange("ShippingRoute", safeId, "", "")}, reason);
         throw std::invalid_argument(reason);
     }
     if (existing != nullptr) {
-        const std::string reason = "ShippingRoute already exists: " + id;
+        const std::string reason = "Tuyen van chuyen da ton tai: " + id;
         recordFailureSafe(auditLog_, rawRoleCode, "RegisterShippingRoute", id,
                           {AffectedObjectChange("ShippingRoute", id, existingSnap, existingSnap)},
                           reason);
@@ -296,7 +298,7 @@ void ContainerService::linkRouteToLine(const std::string& shippingRouteId,
         "ShippingRoute", safeRouteId, routeBefore);
 
     if (routeId.empty() || lineId.empty()) {
-        const std::string reason = "shippingRouteId and shippingLineId must not be empty";
+        const std::string reason = "Ma tuyen va ma hang van chuyen khong duoc de trong";
         recordFailureSafe(auditLog_, rawRoleCode, "LinkRouteToLine", corrId,
                           {AffectedObjectChange("ShippingRoute", safeRouteId,
                                                 routeBefore, routeBefore)},
@@ -304,7 +306,7 @@ void ContainerService::linkRouteToLine(const std::string& shippingRouteId,
         throw std::invalid_argument(reason);
     }
     if (route == nullptr) {
-        const std::string reason = "ShippingRoute not found: " + routeId;
+        const std::string reason = "Khong tim thay tuyen van chuyen: " + routeId;
         recordFailureSafe(auditLog_, rawRoleCode, "LinkRouteToLine", corrId,
                           {AffectedObjectChange("ShippingRoute", routeId, "", "")}, reason);
         throw std::runtime_error(reason);
@@ -312,7 +314,7 @@ void ContainerService::linkRouteToLine(const std::string& shippingRouteId,
 
     ShippingLine* line = repository_.findShippingLineById(lineId);
     if (line == nullptr) {
-        const std::string reason = "ShippingLine not found: " + lineId;
+        const std::string reason = "Khong tim thay hang van chuyen: " + lineId;
         recordFailureSafe(auditLog_, rawRoleCode, "LinkRouteToLine", corrId,
                           {AffectedObjectChange("ShippingRoute", routeId, routeBefore, routeBefore),
                            AffectedObjectChange("ShippingLine", lineId, "", "")},
@@ -384,13 +386,13 @@ void ContainerService::registerContainer(const std::string& containerId,
         "Container", safeId, existingSnap);
 
     if (id.empty()) {
-        const std::string reason = "containerId must not be empty";
+        const std::string reason = "Ma container khong duoc de trong";
         recordFailureSafe(auditLog_, rawRoleCode, "RegisterContainer", safeId,
                           {AffectedObjectChange("Container", safeId, "", "")}, reason);
         throw std::invalid_argument(reason);
     }
     if (existing != nullptr) {
-        const std::string reason = "Container already exists: " + id;
+        const std::string reason = "Container da ton tai: " + id;
         recordFailureSafe(auditLog_, rawRoleCode, "RegisterContainer", id,
                           {AffectedObjectChange("Container", id, existingSnap, existingSnap)},
                           reason);
@@ -443,7 +445,8 @@ void ContainerService::allocateContainer(const std::string& containerId,
         "Container", safeCId, containerBefore);
 
     if (cId.empty() || rId.empty() || sId.empty()) {
-        const std::string reason = "containerId, shippingRouteId, and shipmentId are required";
+        const std::string reason =
+            "Bat buoc nhap day du ma container, ma tuyen va ma lo hang (shipment)";
         recordFailureSafe(auditLog_, rawRoleCode, "AllocateContainer", corrId,
                           {AffectedObjectChange("Container", safeCId,
                                                 containerBefore, containerBefore)},
@@ -453,7 +456,7 @@ void ContainerService::allocateContainer(const std::string& containerId,
 
     const ShippingRoute* route = repository_.findShippingRouteById(rId);
     if (route == nullptr) {
-        const std::string reason = "ShippingRoute not found: " + rId;
+        const std::string reason = "Khong tim thay tuyen van chuyen: " + rId;
         recordFailureSafe(auditLog_, rawRoleCode, "AllocateContainer", corrId,
                           {AffectedObjectChange("Container", cId, containerBefore, containerBefore),
                            AffectedObjectChange("ShippingRoute", rId, "", "")},
@@ -462,14 +465,14 @@ void ContainerService::allocateContainer(const std::string& containerId,
     }
 
     if (container == nullptr) {
-        const std::string reason = "Container not found: " + cId;
+        const std::string reason = "Khong tim thay container: " + cId;
         recordFailureSafe(auditLog_, rawRoleCode, "AllocateContainer", corrId,
                           {AffectedObjectChange("Container", cId, "", "")}, reason);
         throw std::runtime_error(reason);
     }
 
     if (container->isOutOfService()) {
-        const std::string reason = "Container is out of service and cannot be allocated: " + cId;
+        const std::string reason = "Container dang ngung khai thac, khong the phan bo: " + cId;
         recordFailureSafe(auditLog_, rawRoleCode, "AllocateContainer", corrId,
                           {AffectedObjectChange("Container", cId, containerBefore, containerBefore)},
                           reason);
@@ -479,8 +482,8 @@ void ContainerService::allocateContainer(const std::string& containerId,
     if (container->isInUse()) {
         const std::string reason =
             (container->getShipmentId() == sId)
-                ? ("Container already allocated to shipment: " + sId)
-                : ("Container is already in use by another shipment: " +
+                ? ("Container da duoc phan bo cho lo hang: " + sId)
+                : ("Container dang duoc su dung cho lo hang khac: " +
                    container->getShipmentId());
         recordFailureSafe(auditLog_, rawRoleCode, "AllocateContainer", corrId,
                           {AffectedObjectChange("Container", cId, containerBefore, containerBefore)},
@@ -490,7 +493,7 @@ void ContainerService::allocateContainer(const std::string& containerId,
 
     Shipment* shipment = repository_.findShipmentById(sId);
     if (shipment == nullptr) {
-        const std::string reason = "Shipment not found: " + sId;
+        const std::string reason = "Khong tim thay lo hang (shipment): " + sId;
         recordFailureSafe(auditLog_, rawRoleCode, "AllocateContainer", corrId,
                           {AffectedObjectChange("Container", cId, containerBefore, containerBefore),
                            AffectedObjectChange("Shipment", sId, "", "")},
@@ -507,24 +510,26 @@ void ContainerService::allocateContainer(const std::string& containerId,
     };
 
     if (shipment->getStatus() != ShipmentStatus::BookingIssued) {
-        const std::string reason = "Container can only be allocated when Shipment is BookingIssued";
+        const std::string reason =
+            "Chi duoc phan bo container khi lo hang o trang thai BookingIssued";
         rejectWithBoth(reason);
         throw std::logic_error(reason);
     }
     if (shipment->getRouteId() != rId) {
-        const std::string reason = "ShippingRoute does not match Shipment routeId";
+        const std::string reason = "Tuyen van chuyen khong khop voi tuyen cua lo hang";
         rejectWithBoth(reason);
         throw std::logic_error(reason);
     }
     if (!shipment->getShippingLineId().empty() &&
         !route->isOperatedBy(shipment->getShippingLineId())) {
-        const std::string reason = "ShippingRoute is not operated by Shipment shippingLineId";
+        const std::string reason =
+            "Tuyen van chuyen khong do hang van chuyen cua lo hang khai thac";
         rejectWithBoth(reason);
         throw std::logic_error(reason);
     }
     if (shipment->getContainerId().has_value() &&
         *shipment->getContainerId() != cId) {
-        const std::string reason = "Shipment already references another container";
+        const std::string reason = "Lo hang da duoc gan voi mot container khac";
         rejectWithBoth(reason);
         throw std::logic_error(reason);
     }
@@ -582,19 +587,19 @@ void ContainerService::releaseContainer(const std::string& containerId,
         "Container", safeCId, containerBefore);
 
     if (cId.empty()) {
-        const std::string reason = "containerId must not be empty";
+        const std::string reason = "Ma container khong duoc de trong";
         recordFailureSafe(auditLog_, rawRoleCode, "ReleaseContainer", safeCId,
                           {AffectedObjectChange("Container", safeCId, "", "")}, reason);
         throw std::invalid_argument(reason);
     }
     if (container == nullptr) {
-        const std::string reason = "Container not found: " + cId;
+        const std::string reason = "Khong tim thay container: " + cId;
         recordFailureSafe(auditLog_, rawRoleCode, "ReleaseContainer", cId,
                           {AffectedObjectChange("Container", cId, "", "")}, reason);
         throw std::runtime_error(reason);
     }
     if (!container->isInUse()) {
-        const std::string reason = "Container is not currently in use: " + cId;
+        const std::string reason = "Container hien khong o trang thai dang su dung: " + cId;
         recordFailureSafe(auditLog_, rawRoleCode, "ReleaseContainer", cId,
                           {AffectedObjectChange("Container", cId, containerBefore, containerBefore)},
                           reason);
@@ -605,7 +610,7 @@ void ContainerService::releaseContainer(const std::string& containerId,
     const std::string corrId = cId + ":" + safeAuditId(linkedShipmentId);
 
     if (!expectedShip.empty() && linkedShipmentId != expectedShip) {
-        const std::string reason = "Container-Shipment mismatch on release for container: " + cId;
+        const std::string reason = "Ma lo hang khong khop voi container khi thu hoi: " + cId;
         recordFailureSafe(auditLog_, rawRoleCode, "ReleaseContainer", corrId,
                           {AffectedObjectChange("Container", cId, containerBefore, containerBefore)},
                           reason);
@@ -620,7 +625,7 @@ void ContainerService::releaseContainer(const std::string& containerId,
     bool needDetachShipment = false;
     if (shipment != nullptr && shipment->getContainerId().has_value()) {
         if (*shipment->getContainerId() != cId) {
-            const std::string reason = "Shipment references a different container: " +
+            const std::string reason = "Lo hang dang lien ket voi mot container khac: " +
                                        *shipment->getContainerId();
             recordFailureSafe(auditLog_, rawRoleCode, "ReleaseContainer", corrId,
                               {AffectedObjectChange("Container", cId, containerBefore, containerBefore),
