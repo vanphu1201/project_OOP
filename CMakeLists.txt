@@ -292,5 +292,35 @@ endif()
 
 add_test(NAME NvctUndoCommandsTest COMMAND nvct_undo_commands_test)
 
+# Test Bước 10a (Trần Văn Phú): Menu Presentation UndoAuditMenu (YCTC5)
+add_executable(undo_audit_menu_test
+    tests/src/unit/undo/UndoAuditMenuTest.cpp
+    src/presentation/undo/UndoAuditMenu.cpp
+    src/domain/undo/UndoService.cpp
+    src/domain/undo/UndoResult.cpp
+    src/domain/audit/AuditLog.cpp
+    src/domain/audit/AuditLogEntry.cpp
+    src/infrastructure/clock/SimulatedClock.cpp
+    src/infrastructure/clock/SystemClock.cpp
+    tests/src/fakes/FakeAuditLogger.cpp
+)
+
+target_include_directories(undo_audit_menu_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/include
+)
+
+if(MSVC)
+    target_compile_options(undo_audit_menu_test PRIVATE /W4)
+else()
+    target_compile_options(undo_audit_menu_test PRIVATE -Wall -Wextra)
+    if(ENABLE_SANITIZERS)
+        target_compile_options(undo_audit_menu_test PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(undo_audit_menu_test PRIVATE -fsanitize=address,undefined)
+    endif()
+endif()
+
+add_test(NAME UndoAuditMenuTest COMMAND undo_audit_menu_test)
+
 # Nơi đăng ký các module con tiếp theo khi thành viên hoàn thiện code:
 # Lưu ý: tests/include/ chỉ dùng cho target kiểm thử (target_include_directories).
