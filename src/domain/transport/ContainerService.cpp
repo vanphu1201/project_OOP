@@ -216,14 +216,15 @@ void ContainerService::registerShippingLine(
     }
 
     repository_.saveShippingLine(*line);
-    recordSuccessOrThrow(auditLog_, role, "RegisterShippingLine", id,
-                         AuditActionKind::Create,
-                         {AffectedObjectChange("ShippingLine", id, "",
-                                               shippingLineSnapshot(*line))});
 
     if (tx.has_value()) {
         tx->commit();
     }
+
+    recordSuccessOrThrow(auditLog_, role, "RegisterShippingLine", id,
+                         AuditActionKind::Create,
+                         {AffectedObjectChange("ShippingLine", id, "",
+                                               shippingLineSnapshot(*line))});
 }
 
 void ContainerService::registerShippingRoute(
@@ -271,14 +272,15 @@ void ContainerService::registerShippingRoute(
     }
 
     repository_.saveShippingRoute(*route);
-    recordSuccessOrThrow(auditLog_, role, "RegisterShippingRoute", id,
-                         AuditActionKind::Create,
-                         {AffectedObjectChange("ShippingRoute", id, "",
-                                               shippingRouteSnapshot(*route))});
 
     if (tx.has_value()) {
         tx->commit();
     }
+
+    recordSuccessOrThrow(auditLog_, role, "RegisterShippingRoute", id,
+                         AuditActionKind::Create,
+                         {AffectedObjectChange("ShippingRoute", id, "",
+                                               shippingRouteSnapshot(*route))});
 }
 
 void ContainerService::linkRouteToLine(const std::string& shippingRouteId,
@@ -365,12 +367,12 @@ void ContainerService::linkRouteToLine(const std::string& shippingRouteId,
         repository_.saveShippingLine(updatedLine);
     }
 
-    recordSuccessOrThrow(auditLog_, role, "LinkRouteToLine", corrId,
-                         AuditActionKind::Update, std::move(changes));
-
     if (tx.has_value()) {
         tx->commit();
     }
+
+    recordSuccessOrThrow(auditLog_, role, "LinkRouteToLine", corrId,
+                         AuditActionKind::Update, std::move(changes));
 }
 
 void ContainerService::registerContainer(const std::string& containerId,
@@ -416,14 +418,15 @@ void ContainerService::registerContainer(const std::string& containerId,
     }
 
     repository_.saveContainer(*container);
-    recordSuccessOrThrow(auditLog_, role, "RegisterContainer", id,
-                         AuditActionKind::Create,
-                         {AffectedObjectChange("Container", id, "",
-                                               containerSnapshot(*container))});
 
     if (tx.has_value()) {
         tx->commit();
     }
+
+    recordSuccessOrThrow(auditLog_, role, "RegisterContainer", id,
+                         AuditActionKind::Create,
+                         {AffectedObjectChange("Container", id, "",
+                                               containerSnapshot(*container))});
 }
 
 void ContainerService::allocateContainer(const std::string& containerId,
@@ -564,12 +567,12 @@ void ContainerService::allocateContainer(const std::string& containerId,
                              shipmentSnapshot(updatedShipment));
     }
 
-    recordSuccessOrThrow(auditLog_, role, "AllocateContainer", corrId,
-                         AuditActionKind::Update, std::move(changes));
-
     if (tx.has_value()) {
         tx->commit();
     }
+
+    recordSuccessOrThrow(auditLog_, role, "AllocateContainer", corrId,
+                         AuditActionKind::Update, std::move(changes));
 }
 
 void ContainerService::releaseContainer(const std::string& containerId,
@@ -674,12 +677,12 @@ void ContainerService::releaseContainer(const std::string& containerId,
                              shipmentSnapshot(*updatedShipment));
     }
 
-    recordSuccessOrThrow(auditLog_, role, "ReleaseContainer", corrId,
-                         AuditActionKind::Update, std::move(changes));
-
     if (tx.has_value()) {
         tx->commit();
     }
+
+    recordSuccessOrThrow(auditLog_, role, "ReleaseContainer", corrId,
+                         AuditActionKind::Update, std::move(changes));
 }
 
 std::vector<std::string> ContainerService::listAvailableContainerIds() const {
