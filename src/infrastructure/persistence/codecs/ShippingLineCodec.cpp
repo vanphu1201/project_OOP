@@ -16,7 +16,7 @@ std::string joinList(const std::vector<std::string>& items) {
         if (i > 0) {
             out.push_back(';');
         }
-        out += codec_utils::escapeField(items[i]);
+        out += codec_utils::escapeCodecField(items[i]);
     }
     return out;
 }
@@ -26,8 +26,8 @@ std::vector<std::string> splitList(const std::string& encoded) {
     if (encoded.empty()) {
         return result;
     }
-    for (const auto& item : codec_utils::splitEscaped(encoded, ';')) {
-        result.push_back(codec_utils::unescapeField(item));
+    for (const auto& item : codec_utils::splitEscapedCodecFields(encoded, ';')) {
+        result.push_back(codec_utils::unescapeCodecField(item));
     }
     return result;
 }
@@ -35,23 +35,20 @@ std::vector<std::string> splitList(const std::string& encoded) {
 } // namespace
 
 std::string ShippingLineCodec::serializeLine(const ShippingLine& line) {
-    return codec_utils::escapeField(line.getShippingLineId()) + "|" +
-           codec_utils::escapeField(line.getShippingLineName()) + "|" +
+    return codec_utils::escapeCodecField(line.getShippingLineId()) + "|" +
+           codec_utils::escapeCodecField(line.getShippingLineName()) + "|" +
            joinList(line.getOperatingShippingRouteIds());
 }
 
 ShippingLine ShippingLineCodec::deserializeLine(const std::string& line) {
-    std::string cleaned = line;
-    if (!cleaned.empty() && cleaned.back() == '\r') {
-        cleaned.pop_back();
-    }
-    const auto fields = codec_utils::splitEscaped(cleaned, '|');
+    const std::string_view cleaned = codec_utils::normalizeCodecLine(line);
+    const auto fields = codec_utils::splitEscapedCodecFields(cleaned, '|');
     if (fields.size() != kShippingLineFieldCount) {
         throw std::invalid_argument("Dong ShippingLine phai co dung 3 cot");
     }
 
-    const std::string id = codec_utils::unescapeField(fields[0]);
-    const std::string name = codec_utils::unescapeField(fields[1]);
+    const std::string id = codec_utils::unescapeCodecField(fields[0]);
+    const std::string name = codec_utils::unescapeCodecField(fields[1]);
     std::vector<std::string> routes = splitList(fields[2]);
 
     return ShippingLine(id, name, std::move(routes));
@@ -92,7 +89,7 @@ void ShippingLineCodec::saveToFile(const std::filesystem::path& filePath,
         content += serializeLine(item);
         content.push_back('\n');
     }
-    codec_utils::writeFileAtomic(filePath, content);
+    codec_utils::writeFileAtomically(filePath, content);
 }
 
 void ShippingLineCodec::saveToFile(const std::filesystem::path& filePath,
@@ -104,18 +101,19 @@ void ShippingLineCodec::saveToFile(const std::filesystem::path& filePath,
             content.push_back('\n');
         }
     }
-    codec_utils::writeFileAtomic(filePath, content);
+    codec_utils::writeFileAtomically(filePath, content);
 }
 
 std::vector<ShippingLine> ShippingLineCodec::loadFromFile(const std::filesystem::path& filePath) {
     std::vector<ShippingLine> result;
-    if (!std::filesystem::exists(filePath)) {
+    const auto linesOpt = codec_utils::readLinesFromCodecFile(filePath);
+    if (!linesOpt.has_value()) {
         return result;
     }
-    for (const auto& line : codec_utils::readNonEmptyLinesFromFile(filePath)) {
+    for (const auto& line : *linesOpt) {
         result.push_back(deserializeLine(line));
     }
     return result;
 }
 
-} // namespace logisticss
+} // namespace logistics
