@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string_view>
 
 namespace logistics {
@@ -46,6 +47,26 @@ constexpr std::string_view toString(ShipmentStatus status) noexcept {
             return "Cancelled";
     }
     return "";
+}
+
+// Phân tích chuỗi chuẩn hóa sang ShipmentStatus (khớp chính xác, không tự trim, phân biệt hoa thường).
+constexpr std::optional<ShipmentStatus> parseShipmentStatus(std::string_view value) noexcept {
+    if (value == "BookingIssued") {
+        return ShipmentStatus::BookingIssued;
+    }
+    if (value == "InTransit") {
+        return ShipmentStatus::InTransit;
+    }
+    if (value == "ArrivedAtPort") {
+        return ShipmentStatus::ArrivedAtPort;
+    }
+    if (value == "Completed") {
+        return ShipmentStatus::Completed;
+    }
+    if (value == "Cancelled") {
+        return ShipmentStatus::Cancelled;
+    }
+    return std::nullopt;
 }
 
 } // namespace logistics

@@ -39,6 +39,22 @@ public:
              std::string routeId,
              DateTime createdAt);
 
+    // Khôi phục Shipment từ tầng persistence/codec kèm kiểm tra đầy đủ 100% bất biến.
+    // Ném std::invalid_argument nếu bất kỳ trường, mốc thời gian, trạng thái container,
+    // phí hủy hoặc danh sách phụ phí nào vi phạm cam kết của Shipment.
+    static Shipment rehydrate(std::string shipmentId,
+                              std::string shippingLineId,
+                              std::string routeId,
+                              std::optional<std::string> containerId,
+                              ShipmentStatus status,
+                              DateTime createdAt,
+                              std::optional<DateTime> departedAt,
+                              std::optional<DateTime> arrivedAt,
+                              std::optional<DateTime> completedAt,
+                              std::optional<DateTime> cancelledAt,
+                              std::vector<SurchargeRecord> surcharges,
+                              std::optional<Money> cancellationFee);
+
     const std::string& getShipmentId() const noexcept;
     const std::string& getShippingLineId() const noexcept;
     const std::string& getRouteId() const noexcept;

@@ -24,6 +24,153 @@ Shipment::Shipment(std::string shipmentId,
       surcharges_(),
       cancellationFee_(std::nullopt) {}
 
+Shipment Shipment::rehydrate(std::string shipmentId,
+                             std::string shippingLineId,
+                             std::string routeId,
+                             std::optional<std::string> containerId,
+                             ShipmentStatus status,
+                             DateTime createdAt,
+                             std::optional<DateTime> departedAt,
+                             std::optional<DateTime> arrivedAt,
+                             std::optional<DateTime> completedAt,
+                             std::optional<DateTime> cancelledAt,
+                             std::vector<SurchargeRecord> surcharges,
+                             std::optional<Money> cancellationFee) {
+    if (!isValidShipmentStatus(status)) {
+        throw std::invalid_argument("Shipment rehydrate received an invalid ShipmentStatus.");
+    }
+
+    std::optional<std::string> cleanContainerId;
+    if (containerId.has_value()) {
+        cleanContainerId = text::requireIdentifier(*containerId, "containerId");
+    }
+
+    // Kiểm tra ràng buộc containerId, mốc thời gian và phí hủy theo đúng trạng thái vận hành.
+    switch (status) {
+        case ShipmentStatus::BookingIssued:
+            if (departedAt.has_value() || arrivedAt.has_value() ||
+                completedAt.has_value() || cancelledAt.has_value()) {
+                throw std::invalid_argument(
+                    "BookingIssued Shipment must not have departedAt, arrivedAt, completedAt, or cancelledAt.");
+            }
+            if (cancellationFee.has_value()) {
+                throw std::invalid_argument(
+                    "BookingIssued Shipment must not have cancellationFee.");
+            }
+            break;
+
+        case ShipmentStatus::InTransit:
+            if (!cleanContainerId.has_value()) {
+                throw std::invalid_argument(
+                    "InTransit Shipment must have an assigned containerId.");
+            }
+            if (!departedAt.has_value()) {
+                throw std::invalid_argument(
+                    "InTransit Shipment must have departedAt.");
+            }
+            if (*departedAt < createdAt) {
+                throw std::invalid_argument(
+                    "departedAt must not be earlier than createdAt.");
+            }
+            if (arrivedAt.has_value() || completedAt.has_value() || cancelledAt.has_value()) {
+                throw std::invalid_argument(
+                    "InTransit Shipment must not have arrivedAt, completedAt, or cancelledAt.");
+            }
+            if (cancellationFee.has_value()) {
+                throw std::invalid_argument(
+                    "InTransit Shipment must not have cancellationFee.");
+            }
+            break;
+
+        case ShipmentStatus::ArrivedAtPort:
+            if (!cleanContainerId.has_value()) {
+                throw std::invalid_argument(
+                    "ArrivedAtPort Shipment must have an assigned containerId.");
+            }
+            if (!departedAt.has_value() || !arrivedAt.has_value()) {
+                throw std::invalid_argument(
+                    "ArrivedAtPort Shipment must have both departedAt and arrivedAt.");
+            }
+            if (*departedAt < createdAt || *arrivedAt < *departedAt) {
+                throw std::invalid_argument(
+                    "ArrivedAtPort Shipment milestones must satisfy createdAt <= departedAt <= arrivedAt.");
+            }
+            if (completedAt.has_value() || cancelledAt.has_value()) {
+                throw std::invalid_argument(
+                    "ArrivedAtPort Shipment must not have completedAt or cancelledAt.");
+            }
+            if (cancellationFee.has_value()) {
+                throw std::invalid_argument(
+                    "ArrivedAtPort Shipment must not have cancellationFee.");
+            }
+            break;
+
+        case ShipmentStatus::Completed:
+            // Ở Completed, containerId có thể còn (chưa thu hồi) hoặc rỗng (đã thu hồi theo C-19).
+            if (!departedAt.has_value() || !arrivedAt.has_value() || !completedAt.has_value()) {
+                throw std::invalid_argument(
+                    "Completed Shipment must have departedAt, arrivedAt, and completedAt.");
+            }
+            if (*departedAt < createdAt || *arrivedAt < *departedAt || *completedAt < *arrivedAt) {
+                throw std::invalid_argument(
+                    "Completed Shipment milestones must satisfy createdAt <= departedAt <= arrivedAt <= completedAt.");
+            }
+            if (cancelledAt.has_value() || cancellationFee.has_value()) {
+                throw std::invalid_argument(
+                    "Completed Shipment must not have cancelledAt or cancellationFee.");
+            }
+            break;
+
+        case ShipmentStatus::Cancelled:
+            // Ở Cancelled, containerId có thể còn (chưa thu hồi) hoặc rỗng (chưa gắn theo EC-5 hoặc đã thu hồi theo C-19).
+            if (!cancelledAt.has_value()) {
+                throw std::invalid_argument(
+                    "Cancelled Shipment must have cancelledAt.");
+            }
+            if (*cancelledAt < createdAt) {
+                throw std::invalid_argument(
+                    "cancelledAt must not be earlier than createdAt.");
+            }
+            if (!cancellationFee.has_value() || !(*cancellationFee > Money(0))) {
+                throw std::invalid_argument(
+                    "Cancelled Shipment must have cancellationFee greater than zero.");
+            }
+            if (departedAt.has_value() || arrivedAt.has_value() || completedAt.has_value()) {
+                throw std::invalid_argument(
+                    "Cancelled Shipment must not have departedAt, arrivedAt, or completedAt.");
+            }
+            break;
+    }
+
+    // Kiểm tra bất biến danh sách phụ phí: recordedAt >= createdAt và không trùng SurchargeType (C-24).
+    for (std::size_t i = 0; i < surcharges.size(); ++i) {
+        if (surcharges[i].getRecordedAt() < createdAt) {
+            throw std::invalid_argument(
+                "Surcharge recordedAt must not be earlier than Shipment createdAt.");
+        }
+        for (std::size_t j = i + 1; j < surcharges.size(); ++j) {
+            if (surcharges[i].getSurchargeType() == surcharges[j].getSurchargeType()) {
+                throw std::invalid_argument(
+                    "Duplicate SurchargeType in Shipment surcharges.");
+            }
+        }
+    }
+
+    Shipment shipment(std::move(shipmentId),
+                      std::move(shippingLineId),
+                      std::move(routeId),
+                      createdAt);
+    shipment.containerId_ = std::move(cleanContainerId);
+    shipment.status_ = status;
+    shipment.departedAt_ = departedAt;
+    shipment.arrivedAt_ = arrivedAt;
+    shipment.completedAt_ = completedAt;
+    shipment.cancelledAt_ = cancelledAt;
+    shipment.surcharges_ = std::move(surcharges);
+    shipment.cancellationFee_ = cancellationFee;
+    return shipment;
+}
+
 const std::string& Shipment::getShipmentId() const noexcept {
     return shipmentId_;
 }
