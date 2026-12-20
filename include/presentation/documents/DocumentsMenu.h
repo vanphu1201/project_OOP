@@ -56,8 +56,12 @@ private:
     void handleIssueDebitNote(const std::string& rawRoleCode,
                               std::istream& input,
                               std::ostream& output);
-    void handleLookupByDebitNoteId(std::istream& input, std::ostream& output) const;
-    void handleLookupByShipmentId(std::istream& input, std::ostream& output) const;
+    void handleLookupByDebitNoteId(const std::string& rawRoleCode,
+                                   std::istream& input,
+                                   std::ostream& output);
+    void handleLookupByShipmentId(const std::string& rawRoleCode,
+                                  std::istream& input,
+                                  std::ostream& output);
 
     std::string resolveCorrelationId(const std::string& rawInput);
 
