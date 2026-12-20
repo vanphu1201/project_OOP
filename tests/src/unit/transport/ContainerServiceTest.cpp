@@ -52,7 +52,8 @@ void testAllocateAndRelease() {
     assert(threwMismatch);
 
     service.releaseContainer("C1", "S1");
-    assert(service.listAvailableContainerIds().size() == 2);
+    // Chỉ có 1 container khả dụng là C1 (C_OOS đang OutOfService)
+    assert(service.listAvailableContainerIds().size() == 1);
 }
 
 } // namespace
