@@ -1,10 +1,13 @@
 #pragma once
 
+#include <charconv>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 
 namespace logistics::text {
 
@@ -47,6 +50,20 @@ inline std::string requireNonBlank(std::string_view value, std::string_view fiel
     return trimmed;
 }
 
+// Trim khoảng trắng ASCII hai đầu; trả về std::nullopt nếu rỗng hoặc chứa khoảng trắng bên trong.
+inline std::optional<std::string> tryNormalizeIdentifier(std::string_view value) {
+    std::string trimmed = trimAscii(value);
+    if (trimmed.empty()) {
+        return std::nullopt;
+    }
+    for (char ch : trimmed) {
+        if (isAsciiWhitespace(ch)) {
+            return std::nullopt;
+        }
+    }
+    return trimmed;
+}
+
 // Yêu cầu chuỗi không rỗng sau khi trim và không chứa khoảng trắng bên trong (dùng cho mã định danh).
 inline std::string requireIdentifier(std::string_view value, std::string_view fieldName) {
     std::string trimmed = requireNonBlank(value, fieldName);
@@ -56,6 +73,22 @@ inline std::string requireIdentifier(std::string_view value, std::string_view fi
         }
     }
     return trimmed;
+}
+
+// Phân tích chặt chẽ số nguyên 64-bit bằng std::from_chars (độc lập locale, an toàn tràn số,
+// từ chối khoảng trắng đầu/cuối, dấu '+' đầu chuỗi và mọi ký tự dư).
+inline std::optional<std::int64_t> tryParseStrictInt64(std::string_view text) noexcept {
+    if (text.empty()) {
+        return std::nullopt;
+    }
+    std::int64_t value = 0;
+    const char* begin = text.data();
+    const char* end = begin + text.size();
+    const auto [ptr, ec] = std::from_chars(begin, end, value, 10);
+    if (ec != std::errc{} || ptr != end) {
+        return std::nullopt;
+    }
+    return value;
 }
 
 } // namespace logistics::text

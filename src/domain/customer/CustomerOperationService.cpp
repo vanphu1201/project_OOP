@@ -27,19 +27,6 @@ std::string safeAuditObjectId(const std::string& candidate) {
     return trimmed.empty() ? "UNKNOWN" : trimmed;
 }
 
-std::optional<std::string> tryNormalizeIdentifier(const std::string& value) {
-    const std::string trimmed = text::trimAscii(value);
-    if (trimmed.empty()) {
-        return std::nullopt;
-    }
-    for (char ch : trimmed) {
-        if (text::isAsciiWhitespace(ch)) {
-            return std::nullopt;
-        }
-    }
-    return trimmed;
-}
-
 std::string snapshotOperation(const CustomerOperation& op) {
     return "customerId=" + op.getCustomerId()
          + ";bookingId=" + op.getBookingId()
@@ -71,12 +58,17 @@ CustomerOperationSyncResult rejectPreconditionWithAudit(
     const std::string& objectId,
     CustomerOperationSyncStatus status,
     const std::string& reason) {
-    const bool logged = auditLog.recordFailure(
-        rawRoleCode,
-        operationType,
-        correlationId,
-        {AffectedObjectChange("CustomerOperation", safeAuditObjectId(objectId), "", "")},
-        reason);
+    bool logged = false;
+    try {
+        logged = auditLog.recordFailure(
+            rawRoleCode,
+            operationType,
+            correlationId,
+            {AffectedObjectChange("CustomerOperation", safeAuditObjectId(objectId), "", "")},
+            reason);
+    } catch (...) {
+        logged = false;
+    }
     const std::string finalMessage = logged
         ? reason
         : reason + " (audit logging failed - EC-17)";
@@ -192,14 +184,14 @@ CustomerOperationSyncResult CustomerOperationService::recordOnBookingCreated(
             "recordOnBookingCreated requires an active outer repository transaction.");
     }
 
-    const std::optional<std::string> cleanCustomerId = tryNormalizeIdentifier(customerId);
+    const std::optional<std::string> cleanCustomerId = text::tryNormalizeIdentifier(customerId);
     if (!cleanCustomerId.has_value()) {
         return CustomerOperationSyncResult::failure(
             CustomerOperationSyncStatus::InvalidInput,
             "customerId must not be empty or contain internal whitespace.");
     }
 
-    const std::optional<std::string> cleanBookingId = tryNormalizeIdentifier(bookingId);
+    const std::optional<std::string> cleanBookingId = text::tryNormalizeIdentifier(bookingId);
     if (!cleanBookingId.has_value()) {
         return CustomerOperationSyncResult::failure(
             CustomerOperationSyncStatus::InvalidInput,
@@ -320,7 +312,7 @@ CustomerOperationSyncResult CustomerOperationService::updateOnBookingCancelled(
             "updateOnBookingCancelled requires an active outer repository transaction.");
     }
 
-    const std::optional<std::string> cleanBookingId = tryNormalizeIdentifier(bookingId);
+    const std::optional<std::string> cleanBookingId = text::tryNormalizeIdentifier(bookingId);
     if (!cleanBookingId.has_value()) {
         return CustomerOperationSyncResult::failure(
             CustomerOperationSyncStatus::InvalidInput,
@@ -443,14 +435,14 @@ CustomerOperationSyncResult CustomerOperationService::updateOnDebitNoteIssued(
             "updateOnDebitNoteIssued requires an active outer repository transaction.");
     }
 
-    const std::optional<std::string> cleanBookingId = tryNormalizeIdentifier(bookingId);
+    const std::optional<std::string> cleanBookingId = text::tryNormalizeIdentifier(bookingId);
     if (!cleanBookingId.has_value()) {
         return CustomerOperationSyncResult::failure(
             CustomerOperationSyncStatus::InvalidInput,
             "bookingId must not be empty or contain internal whitespace.");
     }
 
-    const std::optional<std::string> cleanDebitNoteId = tryNormalizeIdentifier(issuedDebitNoteId);
+    const std::optional<std::string> cleanDebitNoteId = text::tryNormalizeIdentifier(issuedDebitNoteId);
     if (!cleanDebitNoteId.has_value()) {
         return CustomerOperationSyncResult::failure(
             CustomerOperationSyncStatus::InvalidInput,

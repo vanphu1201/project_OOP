@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <stdexcept>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -27,19 +28,6 @@ constexpr const char* kOpQueryCustomerOperations = "QUERY_CUSTOMER_OPERATIONS";
 std::string safeAuditObjectId(const std::string& candidate) {
     const std::string trimmed = text::trimAscii(candidate);
     return trimmed.empty() ? "UNKNOWN" : trimmed;
-}
-
-std::optional<std::string> tryNormalizeIdentifier(const std::string& value) {
-    const std::string trimmed = text::trimAscii(value);
-    if (trimmed.empty()) {
-        return std::nullopt;
-    }
-    for (char ch : trimmed) {
-        if (text::isAsciiWhitespace(ch)) {
-            return std::nullopt;
-        }
-    }
-    return trimmed;
 }
 
 bool isCrossFieldConsistent(CustomerOperationStatus operationStatus,
@@ -63,12 +51,17 @@ CustomerOperationQueryResult rejectUnauthorized(AuditLog& auditLog,
                                                 const std::string& customerId,
                                                 const std::string& correlationId,
                                                 const std::string& reason) {
-    const bool logged = auditLog.recordFailure(
-        rawRoleCode,
-        kOpQueryCustomerOperations,
-        correlationId,
-        {AffectedObjectChange("Customer", safeAuditObjectId(customerId), "", "")},
-        reason);
+    bool logged = false;
+    try {
+        logged = auditLog.recordFailure(
+            rawRoleCode,
+            kOpQueryCustomerOperations,
+            correlationId,
+            {AffectedObjectChange("Customer", safeAuditObjectId(customerId), "", "")},
+            reason);
+    } catch (...) {
+        logged = false;
+    }
     const std::string finalReason = logged
         ? reason
         : reason + " (audit logging failed - EC-17)";
@@ -80,12 +73,17 @@ CustomerOperationQueryResult rejectInvalidFilter(AuditLog& auditLog,
                                                  const std::string& customerId,
                                                  const std::string& correlationId,
                                                  const std::string& reason) {
-    const bool logged = auditLog.recordFailure(
-        roleToString(role),
-        kOpQueryCustomerOperations,
-        correlationId,
-        {AffectedObjectChange("Customer", safeAuditObjectId(customerId), "", "")},
-        reason);
+    bool logged = false;
+    try {
+        logged = auditLog.recordFailure(
+            roleToString(role),
+            kOpQueryCustomerOperations,
+            correlationId,
+            {AffectedObjectChange("Customer", safeAuditObjectId(customerId), "", "")},
+            reason);
+    } catch (...) {
+        logged = false;
+    }
     const std::string finalReason = logged
         ? reason
         : reason + " (audit logging failed - EC-17)";
@@ -167,7 +165,7 @@ CustomerOperationQueryResult CustomerOperationQueryService::executeVerifiedQuery
     const std::string& customerId,
     std::optional<CustomerOperationStatus> statusFilter) const {
     // 3. Tra cứu khách hàng; phân biệt rõ CustomerNotFound (EC1-5) với EmptyOperations (EC1-14).
-    const std::optional<std::string> cleanCustomerId = tryNormalizeIdentifier(customerId);
+    const std::optional<std::string> cleanCustomerId = text::tryNormalizeIdentifier(customerId);
     if (!cleanCustomerId.has_value()) {
         return CustomerOperationQueryResult::customerNotFound(
             "Customer not found for blank or invalid customerId.");
@@ -179,9 +177,11 @@ CustomerOperationQueryResult CustomerOperationQueryService::executeVerifiedQuery
             "Customer not found: " + *cleanCustomerId);
     }
 
-    const Customer customerProfile = *customerPtr;
+    Customer customerProfile = *customerPtr;
 
-    // 4. Đối chiếu chiều Booking -> CustomerOperation thuộc khách hàng này (EC1-15).
+    // 4. Đối chiếu chiều Booking -> CustomerOperation thuộc khách hàng này (EC1-15)
+    //    và lập chỉ mục Booking của khách hàng theo khóa std::string an toàn (OPT-03).
+    std::unordered_map<std::string, const Booking*> customerBookings;
     for (const Booking* booking : repository_.getAllBookings()) {
         if (booking == nullptr || booking->getCustomerId() != *cleanCustomerId) {
             continue;
@@ -199,30 +199,50 @@ CustomerOperationQueryResult CustomerOperationQueryService::executeVerifiedQuery
                 "CustomerOperation " + booking->getBookingId() +
                 " customerId mismatches Booking customerId.");
         }
+        customerBookings.emplace(booking->getBookingId(), booking);
     }
 
-    // Chỉ mục cục bộ các DebitNote đã phát hành theo shipmentId (lưu theo giá trị chuỗi, không giữ con trỏ).
+    // Gom trước các CustomerOperation thuộc khách hàng để thoát sớm khi rỗng và chỉ lọc DebitNote liên quan (OPT-03).
+    std::vector<const CustomerOperation*> customerOps;
+    std::unordered_set<std::string> customerBookingIds;
+    for (const CustomerOperation* op : repository_.getAllCustomerOperations()) {
+        if (op == nullptr || op->getCustomerId() != *cleanCustomerId) {
+            continue;
+        }
+        customerOps.push_back(op);
+        customerBookingIds.insert(op->getBookingId());
+    }
+
+    if (customerOps.empty()) {
+        return CustomerOperationQueryResult::emptyOperations(
+            std::move(customerProfile),
+            "Customer has no operations.");
+    }
+
+    // Chỉ mục cục bộ các DebitNote đã phát hành CHỈ cho các bookingId của khách hàng này (lưu theo giá trị chuỗi).
     std::unordered_map<std::string, std::vector<std::string>> issuedDebitNotesByShipment;
     for (const DebitNote* dn : repository_.getAllDebitNotes()) {
-        if (dn != nullptr && dn->isIssued()) {
+        if (dn != nullptr && dn->isIssued() &&
+            customerBookingIds.find(dn->shipmentId()) != customerBookingIds.end()) {
             issuedDebitNotesByShipment[dn->shipmentId()].push_back(dn->debitNoteId());
         }
     }
 
     // 5. Đối chiếu toàn bộ chuỗi CustomerOperation -> Booking -> Shipment -> DebitNote (EC1-12, EC1-15..EC1-17).
-    std::size_t totalCustomerOperations = 0;
     std::vector<CustomerOperationView> matchedViews;
+    matchedViews.reserve(customerOps.size());
 
-    for (const CustomerOperation* op : repository_.getAllCustomerOperations()) {
-        if (op == nullptr || op->getCustomerId() != *cleanCustomerId) {
-            continue;
-        }
-        ++totalCustomerOperations;
-
+    for (const CustomerOperation* op : customerOps) {
         const std::string& bookingId = op->getBookingId();
 
-        // 5.1 Kiểm tra Booking tương ứng.
-        const Booking* booking = repository_.findBookingById(bookingId);
+        // 5.1 Kiểm tra Booking tương ứng (tái dùng chỉ mục customerBookings, fallback findBookingById để phân biệt lý do lỗi).
+        const Booking* booking = nullptr;
+        if (const auto bookingIt = customerBookings.find(bookingId);
+            bookingIt != customerBookings.end()) {
+            booking = bookingIt->second;
+        } else {
+            booking = repository_.findBookingById(bookingId);
+        }
         if (booking == nullptr) {
             return CustomerOperationQueryResult::dataInconsistency(
                 "CustomerOperation references missing Booking: " + bookingId);
@@ -299,18 +319,17 @@ CustomerOperationQueryResult CustomerOperationQueryService::executeVerifiedQuery
             }
         }
 
-        // 5.6 Dựng Value Object CustomerOperationView (sao chép theo giá trị).
+        // 5.6 Chỉ dựng Value Object CustomerOperationView (tránh copy vector<CargoItem> thừa) khi khớp bộ lọc (OPT-03).
+        if (statusFilter.has_value() && op->getStatus() != *statusFilter) {
+            continue;
+        }
         try {
-            CustomerOperationView view(bookingId,
-                                       booking->getBookingDate(),
-                                       booking->getCargoItems(),
-                                       shipment->getStatus(),
-                                       op->getStatus(),
-                                       op->getIssuedDebitNoteId());
-
-            if (!statusFilter.has_value() || op->getStatus() == *statusFilter) {
-                matchedViews.push_back(std::move(view));
-            }
+            matchedViews.emplace_back(bookingId,
+                                      booking->getBookingDate(),
+                                      booking->getCargoItems(),
+                                      shipment->getStatus(),
+                                      op->getStatus(),
+                                      op->getIssuedDebitNoteId());
         } catch (const std::invalid_argument& ex) {
             return CustomerOperationQueryResult::dataInconsistency(
                 "Failed to build CustomerOperationView for bookingId " + bookingId +
@@ -330,18 +349,13 @@ CustomerOperationQueryResult CustomerOperationQueryService::executeVerifiedQuery
 
     // 7. Trả EmptyOperations kèm customerProfile (EC1-14) hoặc Found.
     if (matchedViews.empty()) {
-        if (totalCustomerOperations == 0) {
-            return CustomerOperationQueryResult::emptyOperations(
-                customerProfile,
-                "Customer has no operations.");
-        }
         return CustomerOperationQueryResult::emptyOperations(
-            customerProfile,
+            std::move(customerProfile),
             "Customer has no operations matching status filter: " +
                 std::string(toString(*statusFilter)) + ".");
     }
 
-    return CustomerOperationQueryResult::found(customerProfile, std::move(matchedViews));
+    return CustomerOperationQueryResult::found(std::move(customerProfile), std::move(matchedViews));
 }
 
 } // namespace logistics

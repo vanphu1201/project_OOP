@@ -23,19 +23,6 @@ std::string safeAuditObjectId(const std::string& candidate) {
     return trimmed.empty() ? "UNKNOWN" : trimmed;
 }
 
-std::optional<std::string> tryNormalizeIdentifier(const std::string& value) {
-    const std::string trimmed = text::trimAscii(value);
-    if (trimmed.empty()) {
-        return std::nullopt;
-    }
-    for (char ch : trimmed) {
-        if (text::isAsciiWhitespace(ch)) {
-            return std::nullopt;
-        }
-    }
-    return trimmed;
-}
-
 std::string snapshotCustomer(const Customer& customer) {
     return "customerId=" + customer.getCustomerId()
          + ";fullName=" + customer.getFullName()
@@ -65,6 +52,49 @@ CustomerProfileResult rejectProfileWithAudit(AuditLog& auditLog,
         ? reason
         : reason + " (audit logging failed - EC-17)";
     return CustomerProfileResult::failure(status, logged, std::move(customer), finalMessage);
+}
+
+CustomerProfileResult finalizeCommittedProfileAudit(
+    AuditLog& auditLog,
+    const std::string& operationType,
+    const std::string& correlationId,
+    AuditActionKind actionKind,
+    std::vector<AffectedObjectChange> affectedObjects,
+    Customer customer,
+    const std::string& committedPrefix,
+    const std::string& successMessage) {
+    bool logged = false;
+    std::string postCommitError;
+    try {
+        logged = auditLog.recordSuccess(
+            Role::NVDH,
+            operationType,
+            correlationId,
+            actionKind,
+            std::move(affectedObjects));
+    } catch (const std::exception& ex) {
+        logged = false;
+        postCommitError = ex.what();
+    } catch (...) {
+        logged = false;
+        postCommitError = "unknown post-commit exception";
+    }
+
+    if (!logged) {
+        // EC-17: không báo thành công nếu ghi AuditLog thất bại.
+        std::string message = committedPrefix + ", but audit logging failed (EC-17)";
+        message += postCommitError.empty() ? "." : (": " + postCommitError);
+        return CustomerProfileResult::failure(
+            CustomerProfileStatus::AuditLogFailed,
+            false,
+            std::move(customer),
+            std::move(message));
+    }
+
+    return CustomerProfileResult::success(
+        std::move(customer),
+        true,
+        successMessage);
 }
 
 } // namespace
@@ -234,6 +264,9 @@ CustomerProfileResult CustomerProfileService::createCustomer(
     }
 
     const std::string afterSnap = snapshotCustomer(*candidate);
+    std::vector<AffectedObjectChange> affectedObjects;
+    affectedObjects.emplace_back("Customer", candidate->getCustomerId(), "", afterSnap);
+
     try {
         TransactionScope scope(repository_);
         repository_.saveCustomer(*candidate);
@@ -249,39 +282,14 @@ CustomerProfileResult CustomerProfileService::createCustomer(
             std::string("Failed to persist new customer: ") + ex.what());
     }
 
-    bool logged = false;
-    std::string postCommitError;
-    try {
-        std::vector<AffectedObjectChange> affectedObjects;
-        affectedObjects.emplace_back("Customer", candidate->getCustomerId(), "", afterSnap);
-        logged = auditLog_.recordSuccess(
-            Role::NVDH,
-            kOpCreateCustomer,
-            cleanCorrelationId,
-            AuditActionKind::Create,
-            std::move(affectedObjects));
-    } catch (const std::exception& ex) {
-        logged = false;
-        postCommitError = ex.what();
-    } catch (...) {
-        logged = false;
-        postCommitError = "unknown post-commit exception";
-    }
-    if (!logged) {
-        // EC-17: không báo thành công nếu ghi AuditLog thất bại.
-        std::string message =
-            "Customer persisted in repository, but audit logging failed (EC-17)";
-        message += postCommitError.empty() ? "." : (": " + postCommitError);
-        return CustomerProfileResult::failure(
-            CustomerProfileStatus::AuditLogFailed,
-            false,
-            std::move(*candidate),
-            std::move(message));
-    }
-
-    return CustomerProfileResult::success(
-        *candidate,
-        true,
+    return finalizeCommittedProfileAudit(
+        auditLog_,
+        kOpCreateCustomer,
+        cleanCorrelationId,
+        AuditActionKind::Create,
+        std::move(affectedObjects),
+        std::move(*candidate),
+        "Customer persisted in repository",
         "Customer created successfully.");
 }
 
@@ -316,7 +324,7 @@ CustomerProfileResult CustomerProfileService::updateCustomer(
             "Only NVDH is authorized to update a customer profile.");
     }
 
-    const std::optional<std::string> cleanId = tryNormalizeIdentifier(customerId);
+    const std::optional<std::string> cleanId = text::tryNormalizeIdentifier(customerId);
     if (!cleanId.has_value()) {
         return rejectProfileWithAudit(
             auditLog_,
@@ -358,6 +366,9 @@ CustomerProfileResult CustomerProfileService::updateCustomer(
     }
 
     const std::string afterSnap = snapshotCustomer(updated);
+    std::vector<AffectedObjectChange> affectedObjects;
+    affectedObjects.emplace_back("Customer", *cleanId, beforeSnap, afterSnap);
+
     try {
         TransactionScope scope(repository_);
         repository_.saveCustomer(updated);
@@ -373,39 +384,14 @@ CustomerProfileResult CustomerProfileService::updateCustomer(
             std::string("Failed to persist updated customer: ") + ex.what());
     }
 
-    bool logged = false;
-    std::string postCommitError;
-    try {
-        std::vector<AffectedObjectChange> affectedObjects;
-        affectedObjects.emplace_back("Customer", *cleanId, beforeSnap, afterSnap);
-        logged = auditLog_.recordSuccess(
-            Role::NVDH,
-            kOpUpdateCustomer,
-            cleanCorrelationId,
-            AuditActionKind::Update,
-            std::move(affectedObjects));
-    } catch (const std::exception& ex) {
-        logged = false;
-        postCommitError = ex.what();
-    } catch (...) {
-        logged = false;
-        postCommitError = "unknown post-commit exception";
-    }
-    if (!logged) {
-        // EC-17: không báo thành công nếu ghi AuditLog thất bại.
-        std::string message =
-            "Customer updated in repository, but audit logging failed (EC-17)";
-        message += postCommitError.empty() ? "." : (": " + postCommitError);
-        return CustomerProfileResult::failure(
-            CustomerProfileStatus::AuditLogFailed,
-            false,
-            std::move(updated),
-            std::move(message));
-    }
-
-    return CustomerProfileResult::success(
-        updated,
-        true,
+    return finalizeCommittedProfileAudit(
+        auditLog_,
+        kOpUpdateCustomer,
+        cleanCorrelationId,
+        AuditActionKind::Update,
+        std::move(affectedObjects),
+        std::move(updated),
+        "Customer updated in repository",
         "Customer updated successfully.");
 }
 
@@ -428,7 +414,7 @@ CustomerProfileResult CustomerProfileService::findCustomer(
             "Invalid or missing role code.");
     }
 
-    const std::optional<std::string> cleanId = tryNormalizeIdentifier(customerId);
+    const std::optional<std::string> cleanId = text::tryNormalizeIdentifier(customerId);
     if (!cleanId.has_value()) {
         return CustomerProfileResult::failure(
             CustomerProfileStatus::CustomerNotFound,

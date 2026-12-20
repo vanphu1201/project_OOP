@@ -10,7 +10,6 @@
 
 #include <cstdint>
 #include <exception>
-#include <limits>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -31,54 +30,6 @@ bool readLine(std::istream& input, std::string& out) {
     if (!out.empty() && out.back() == '\r') {
         out.pop_back();
     }
-    return true;
-}
-
-// Chuyển đổi chuỗi sang số nguyên 64-bit chặt chẽ (không khoảng trắng đầu/cuối, không ký tự dư, chống tràn số).
-bool parseStrictInt64(std::string_view text, std::int64_t& value) noexcept {
-    if (text.empty()) {
-        return false;
-    }
-
-    std::size_t pos = 0;
-    bool negative = false;
-    if (text[0] == '-') {
-        negative = true;
-        pos = 1;
-    } else if (text[0] == '+') {
-        return false;
-    }
-
-    if (pos >= text.size()) {
-        return false;
-    }
-
-    std::uint64_t magnitude = 0;
-    const std::uint64_t maxPositive =
-        static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max());
-    const std::uint64_t maxMagnitude = negative ? (maxPositive + 1ULL) : maxPositive;
-
-    for (; pos < text.size(); ++pos) {
-        const char ch = text[pos];
-        if (ch < '0' || ch > '9') {
-            return false;
-        }
-        const std::uint64_t digit = static_cast<std::uint64_t>(ch - '0');
-        if (magnitude > (maxMagnitude - digit) / 10ULL) {
-            return false;
-        }
-        magnitude = magnitude * 10ULL + digit;
-    }
-
-    if (!negative) {
-        value = static_cast<std::int64_t>(magnitude);
-        return true;
-    }
-    if (magnitude == maxPositive + 1ULL) {
-        value = std::numeric_limits<std::int64_t>::min();
-        return true;
-    }
-    value = -static_cast<std::int64_t>(magnitude);
     return true;
 }
 
@@ -351,11 +302,12 @@ void BookingMenu::handleCreateBookingAndShipment(const std::string& rawRoleCode,
         output << "\nDa huy thao tac do ket thuc luong nhap.\n";
         return;
     }
-    std::int64_t itemCount = 0;
-    if (!parseStrictInt64(rawItemCount, itemCount) || itemCount < 1) {
+    const std::optional<std::int64_t> parsedItemCount = text::tryParseStrictInt64(rawItemCount);
+    if (!parsedItemCount.has_value() || *parsedItemCount < 1) {
         output << "Loi nhap lieu: So luong dong hang hoa phai la so nguyen >= 1.\n";
         return;
     }
+    const std::int64_t itemCount = *parsedItemCount;
     if (itemCount > kMaxCargoItemsPerBooking) {
         output << "Loi nhap lieu: So luong dong hang hoa vuot qua gioi han cho phep (toi da "
                << kMaxCargoItemsPerBooking << ").\n";
@@ -380,13 +332,13 @@ void BookingMenu::handleCreateBookingAndShipment(const std::string& rawRoleCode,
                 return;
             }
 
-            std::int64_t amountValue = 0;
-            if (!parseStrictInt64(rawAmount, amountValue)) {
+            const std::optional<std::int64_t> parsedAmount = text::tryParseStrictInt64(rawAmount);
+            if (!parsedAmount.has_value()) {
                 output << "Loi nhap lieu: Gia tri hang hoa phai la so nguyen hop le.\n";
                 return;
             }
 
-            cargoItems.emplace_back(std::move(productName), Money(amountValue));
+            cargoItems.emplace_back(std::move(productName), Money(*parsedAmount));
         }
     } catch (const std::exception& ex) {
         output << "Loi nhap lieu hang hoa: " << ex.what() << '\n';
@@ -496,15 +448,15 @@ void BookingMenu::handleCancelBookingAndShipment(const std::string& rawRoleCode,
         output << "\nDa huy thao tac do ket thuc luong nhap.\n";
         return;
     }
-    std::int64_t feeValue = 0;
-    if (!parseStrictInt64(rawFee, feeValue)) {
+    const std::optional<std::int64_t> parsedFee = text::tryParseStrictInt64(rawFee);
+    if (!parsedFee.has_value()) {
         output << "Loi nhap lieu: Phi huy phai la so nguyen hop le.\n";
         return;
     }
 
     Money cancellationFee(0);
     try {
-        cancellationFee = Money(feeValue);
+        cancellationFee = Money(*parsedFee);
     } catch (const std::exception& ex) {
         output << "Loi nhap lieu phi huy: " << ex.what() << '\n';
         return;
@@ -547,15 +499,15 @@ void BookingMenu::handleRecordSurcharge(const std::string& rawRoleCode,
         output << "\nDa huy thao tac do ket thuc luong nhap.\n";
         return;
     }
-    std::int64_t amountValue = 0;
-    if (!parseStrictInt64(rawAmount, amountValue)) {
+    const std::optional<std::int64_t> parsedAmount = text::tryParseStrictInt64(rawAmount);
+    if (!parsedAmount.has_value()) {
         output << "Loi nhap lieu: So tien phu phi phai la so nguyen hop le.\n";
         return;
     }
 
     Money amount(0);
     try {
-        amount = Money(amountValue);
+        amount = Money(*parsedAmount);
     } catch (const std::exception& ex) {
         output << "Loi nhap lieu so tien phu phi: " << ex.what() << '\n';
         return;

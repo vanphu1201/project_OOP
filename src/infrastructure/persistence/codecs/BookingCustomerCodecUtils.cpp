@@ -1,7 +1,8 @@
 #include "infrastructure/persistence/codecs/BookingCustomerCodecUtils.h"
 
+#include "domain/common/StringUtils.h"
+
 #include <fstream>
-#include <limits>
 #include <stdexcept>
 #include <system_error>
 
@@ -115,47 +116,11 @@ std::string_view normalizeCodecLine(std::string_view line) noexcept {
 }
 
 std::int64_t parseStrictInt64(std::string_view text) {
-    if (text.empty()) {
-        throw std::runtime_error("Invalid integer field: empty string.");
+    const std::optional<std::int64_t> parsed = text::tryParseStrictInt64(text);
+    if (!parsed.has_value()) {
+        throw std::runtime_error("Invalid or overflowing 64-bit integer field.");
     }
-
-    std::size_t pos = 0;
-    bool negative = false;
-    if (text[0] == '-') {
-        negative = true;
-        pos = 1;
-    } else if (text[0] == '+') {
-        throw std::runtime_error("Invalid integer field: leading '+' is not allowed.");
-    }
-
-    if (pos >= text.size()) {
-        throw std::runtime_error("Invalid integer field: missing digits.");
-    }
-
-    std::uint64_t magnitude = 0;
-    const std::uint64_t maxPositive =
-        static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max());
-    const std::uint64_t maxMagnitude = negative ? (maxPositive + 1ULL) : maxPositive;
-
-    for (; pos < text.size(); ++pos) {
-        const char ch = text[pos];
-        if (ch < '0' || ch > '9') {
-            throw std::runtime_error("Invalid integer field: non-digit character.");
-        }
-        const std::uint64_t digit = static_cast<std::uint64_t>(ch - '0');
-        if (magnitude > (maxMagnitude - digit) / 10ULL) {
-            throw std::runtime_error("Invalid integer field: 64-bit overflow.");
-        }
-        magnitude = magnitude * 10ULL + digit;
-    }
-
-    if (!negative) {
-        return static_cast<std::int64_t>(magnitude);
-    }
-    if (magnitude == maxPositive + 1ULL) {
-        return std::numeric_limits<std::int64_t>::min();
-    }
-    return -static_cast<std::int64_t>(magnitude);
+    return *parsed;
 }
 
 std::vector<std::string> readNonEmptyCodecLines(std::istream& in) {

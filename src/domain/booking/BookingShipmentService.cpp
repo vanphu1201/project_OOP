@@ -12,18 +12,19 @@
 #include "domain/transport/Container.h"
 #include "domain/transport/ShippingLine.h"
 #include "domain/transport/ShippingRoute.h"
+#include "domain/undo/IUndoableCommand.h"
 #include "domain/undo/UndoService.h"
 #include "domain/undo/commands/AllocateContainerCommand.h"
 #include "domain/undo/commands/RecordSurchargeCommand.h"
 
 #include <algorithm>
+#include <charconv>
 #include <cstdint>
 #include <exception>
-#include <iomanip>
 #include <limits>
 #include <memory>
-#include <sstream>
 #include <stdexcept>
+#include <system_error>
 #include <utility>
 
 namespace logistics {
@@ -47,19 +48,6 @@ std::string safeAuditObjectId(const std::string& candidate) {
     return trimmed.empty() ? "UNKNOWN" : trimmed;
 }
 
-std::optional<std::string> tryNormalizeIdentifier(const std::string& value) {
-    const std::string trimmed = text::trimAscii(value);
-    if (trimmed.empty()) {
-        return std::nullopt;
-    }
-    for (char ch : trimmed) {
-        if (text::isAsciiWhitespace(ch)) {
-            return std::nullopt;
-        }
-    }
-    return trimmed;
-}
-
 std::optional<std::uint64_t> parseGeneratedBookingNumber(std::string_view id) noexcept {
     if (id.size() <= kBookingIdPrefixLen ||
         id.substr(0, kBookingIdPrefixLen) != kBookingIdPrefix) {
@@ -80,10 +68,22 @@ std::optional<std::uint64_t> parseGeneratedBookingNumber(std::string_view id) no
     return value;
 }
 
+// Định dạng mã BKG-XXXX độc lập hoàn toàn với locale (OPT-01 / P2-NEW-01).
 std::string formatGeneratedBookingId(std::uint64_t number) {
-    std::ostringstream oss;
-    oss << kBookingIdPrefix << std::setfill('0') << std::setw(4) << number;
-    return oss.str();
+    char digits[24];
+    const auto [ptr, ec] = std::to_chars(digits, digits + sizeof(digits), number, 10);
+    const std::size_t digitCount = (ec == std::errc{})
+        ? static_cast<std::size_t>(ptr - digits)
+        : 0;
+
+    std::string id;
+    id.reserve(kBookingIdPrefixLen + (digitCount < 4 ? 4 : digitCount));
+    id.append(kBookingIdPrefix, kBookingIdPrefixLen);
+    if (digitCount < 4) {
+        id.append(4 - digitCount, '0');
+    }
+    id.append(digits, digitCount);
+    return id;
 }
 
 std::string containerStatusToString(ContainerStatus status) noexcept {
@@ -154,14 +154,31 @@ std::string snapshotContainer(const Container& container) {
          + ";shipmentId=" + container.getShipmentId();
 }
 
-bool hasAnyDebitNoteForShipment(const IDataRepository& repository,
-                                const std::string& shipmentId) {
-    for (const DebitNote* dn : repository.getAllDebitNotes()) {
+bool hasDebitNoteForShipmentIn(const std::vector<const DebitNote*>& debitNotes,
+                               std::string_view shipmentId) noexcept {
+    for (const DebitNote* dn : debitNotes) {
         if (dn != nullptr && dn->shipmentId() == shipmentId) {
             return true;
         }
     }
     return false;
+}
+
+bool hasAnyDebitNoteForShipment(const IDataRepository& repository,
+                                const std::string& shipmentId) {
+    return hasDebitNoteForShipmentIn(repository.getAllDebitNotes(), shipmentId);
+}
+
+bool isBookingShipmentPairConsistent(const Booking& booking,
+                                     const Shipment& shipment) noexcept {
+    if (shipment.getShipmentId() != booking.getBookingId() ||
+        shipment.getShippingLineId() != booking.getShippingLineId() ||
+        shipment.getRouteId() != booking.getRouteId()) {
+        return false;
+    }
+    const bool bookingCancelled = (booking.getStatus() == BookingStatus::Cancelled);
+    const bool shipmentCancelled = (shipment.getStatus() == ShipmentStatus::Cancelled);
+    return bookingCancelled == shipmentCancelled;
 }
 
 BookingShipmentStatus mapCustomerOperationSyncFailure(CustomerOperationSyncStatus status) noexcept {
@@ -210,6 +227,217 @@ BookingShipmentResult rejectWithAudit(AuditLog& auditLog,
                                           std::move(booking),
                                           std::move(shipment),
                                           finalMessage);
+}
+
+// Tách đăng ký Undo Command khỏi AuditLog để lỗi Undo không nuốt AuditLog hay gán nhầm EC-17 (DRY-01).
+std::string tryRegisterUndoCommand(UndoService* undoService,
+                                   Role role,
+                                   std::unique_ptr<IUndoableCommand> command) noexcept {
+    if (undoService == nullptr) {
+        return {};
+    }
+    try {
+        undoService->registerCommand(role, std::move(command));
+        return {};
+    } catch (const std::exception& ex) {
+        return ex.what();
+    } catch (...) {
+        return "unknown undo registration exception";
+    }
+}
+
+BookingShipmentResult finalizeCommittedAudit(
+    AuditLog& auditLog,
+    const std::string& operationType,
+    const std::string& correlationId,
+    AuditActionKind actionKind,
+    std::vector<AffectedObjectChange> affectedObjects,
+    std::string bookingId,
+    Booking booking,
+    Shipment shipment,
+    const std::string& committedPrefix,
+    const std::string& successMessage,
+    const std::string& undoRegistrationError = {}) {
+    bool logged = false;
+    std::string postCommitError;
+    try {
+        logged = auditLog.recordSuccess(
+            Role::NVDH,
+            operationType,
+            correlationId,
+            actionKind,
+            std::move(affectedObjects));
+    } catch (const std::exception& ex) {
+        logged = false;
+        postCommitError = ex.what();
+    } catch (...) {
+        logged = false;
+        postCommitError = "unknown post-commit exception";
+    }
+
+    if (!logged) {
+        std::string message = committedPrefix + ", but audit logging failed (EC-17)";
+        message += postCommitError.empty() ? "." : (": " + postCommitError);
+        if (!undoRegistrationError.empty()) {
+            message += " (Warning: undo registration failed: " + undoRegistrationError + ")";
+        }
+        return BookingShipmentResult::failure(
+            BookingShipmentStatus::AuditLogFailed,
+            false,
+            std::move(bookingId),
+            std::move(booking),
+            std::move(shipment),
+            std::move(message));
+    }
+
+    std::string finalSuccessMessage = successMessage;
+    if (!undoRegistrationError.empty()) {
+        finalSuccessMessage +=
+            " (Warning: undo registration failed: " + undoRegistrationError + ")";
+    }
+    return BookingShipmentResult::success(
+        std::move(bookingId),
+        std::move(booking),
+        std::move(shipment),
+        true,
+        std::move(finalSuccessMessage));
+}
+
+struct LoadedBookingShipmentPair {
+    std::optional<Booking> booking;
+    std::optional<Shipment> shipment;
+    std::string bookingBeforeSnap;
+    std::string shipmentBeforeSnap;
+    std::optional<BookingShipmentResult> errorResult;
+};
+
+LoadedBookingShipmentPair loadVerifiedBookingShipmentPair(
+    const IDataRepository& repository,
+    AuditLog& auditLog,
+    const std::string& operationType,
+    const std::string& correlationId,
+    const std::string& id,
+    bool includeBookingInAudit) {
+    LoadedBookingShipmentPair loaded;
+    const Booking* existingBooking = repository.findBookingById(id);
+    const Shipment* existingShipment = repository.findShipmentById(id);
+
+    if (existingBooking == nullptr && existingShipment == nullptr) {
+        std::vector<AffectedObjectChange> affected;
+        if (includeBookingInAudit) {
+            affected.emplace_back("Booking", id, "", "");
+        }
+        affected.emplace_back("Shipment", id, "", "");
+        loaded.errorResult = rejectWithAudit(
+            auditLog,
+            roleToString(Role::NVDH),
+            operationType,
+            correlationId,
+            BookingShipmentStatus::BookingOrShipmentNotFound,
+            std::move(affected),
+            "Booking and Shipment not found: " + id);
+        return loaded;
+    }
+
+    if (existingBooking == nullptr || existingShipment == nullptr) {
+        std::vector<AffectedObjectChange> affected;
+        if (includeBookingInAudit) {
+            const std::string bSnap = existingBooking != nullptr ? snapshotBooking(*existingBooking) : "";
+            const std::string sSnap = existingShipment != nullptr ? snapshotShipment(*existingShipment) : "";
+            affected.emplace_back("Booking", id, bSnap, bSnap);
+            affected.emplace_back("Shipment", id, sSnap, sSnap);
+        } else {
+            affected.emplace_back("Shipment", id, "", "");
+        }
+        loaded.errorResult = rejectWithAudit(
+            auditLog,
+            roleToString(Role::NVDH),
+            operationType,
+            correlationId,
+            BookingShipmentStatus::DataInconsistency,
+            std::move(affected),
+            "Booking and Shipment pair is inconsistent for id: " + id);
+        return loaded;
+    }
+
+    const std::string bookingBeforeSnap = snapshotBooking(*existingBooking);
+    const std::string shipmentBeforeSnap = snapshotShipment(*existingShipment);
+
+    if (!isBookingShipmentPairConsistent(*existingBooking, *existingShipment)) {
+        loaded.errorResult = rejectWithAudit(
+            auditLog,
+            roleToString(Role::NVDH),
+            operationType,
+            correlationId,
+            BookingShipmentStatus::DataInconsistency,
+            {
+                AffectedObjectChange("Booking", id, bookingBeforeSnap, bookingBeforeSnap),
+                AffectedObjectChange("Shipment", id, shipmentBeforeSnap, shipmentBeforeSnap)
+            },
+            "Booking and Shipment pair metadata or status is inconsistent for id: " + id);
+        return loaded;
+    }
+
+    loaded.booking.emplace(*existingBooking);
+    loaded.shipment.emplace(*existingShipment);
+    loaded.bookingBeforeSnap = bookingBeforeSnap;
+    loaded.shipmentBeforeSnap = shipmentBeforeSnap;
+    return loaded;
+}
+
+struct ContainerReleasePlan {
+    std::optional<Container> releasedContainer;
+    std::string containerBeforeSnap;
+    std::string containerAfterSnap;
+    std::optional<BookingShipmentResult> errorResult;
+};
+
+ContainerReleasePlan prepareContainerRelease(
+    const IDataRepository& repository,
+    AuditLog& auditLog,
+    const std::string& operationType,
+    const std::string& correlationId,
+    const std::string& shipmentId,
+    Shipment& updatedShipment,
+    const std::string& shipmentBeforeSnap,
+    const std::string* bookingBeforeSnap,
+    const char* stageLabel) {
+    ContainerReleasePlan plan;
+    if (!updatedShipment.getContainerId().has_value()) {
+        return plan;
+    }
+
+    const std::string linkedContainerId = *updatedShipment.getContainerId();
+    const Container* existingContainer = repository.findContainerById(linkedContainerId);
+    if (existingContainer == nullptr ||
+        !existingContainer->isInUse() ||
+        existingContainer->getShipmentId() != shipmentId) {
+        std::vector<AffectedObjectChange> affected;
+        if (bookingBeforeSnap != nullptr) {
+            affected.emplace_back("Booking", shipmentId, *bookingBeforeSnap, *bookingBeforeSnap);
+        }
+        affected.emplace_back("Shipment", shipmentId, shipmentBeforeSnap, shipmentBeforeSnap);
+        const std::string existingContSnap =
+            existingContainer != nullptr ? snapshotContainer(*existingContainer) : "";
+        affected.emplace_back("Container", linkedContainerId, existingContSnap, existingContSnap);
+        plan.errorResult = rejectWithAudit(
+            auditLog,
+            roleToString(Role::NVDH),
+            operationType,
+            correlationId,
+            BookingShipmentStatus::DataInconsistency,
+            std::move(affected),
+            std::string("Linked Container is missing or not InUse by this Shipment during ") +
+                stageLabel + ": " + linkedContainerId);
+        return plan;
+    }
+
+    plan.containerBeforeSnap = snapshotContainer(*existingContainer);
+    plan.releasedContainer.emplace(*existingContainer);
+    plan.releasedContainer->release();
+    updatedShipment.detachContainer();
+    plan.containerAfterSnap = snapshotContainer(*plan.releasedContainer);
+    return plan;
 }
 
 } // namespace
@@ -415,7 +643,8 @@ std::string BookingShipmentService::generateUniqueBookingShipmentId() const {
             observeId(op->getBookingId());
         }
     }
-    for (const DebitNote* dn : repository_.getAllDebitNotes()) {
+    const std::vector<const DebitNote*> debitNotes = repository_.getAllDebitNotes();
+    for (const DebitNote* dn : debitNotes) {
         if (dn != nullptr) {
             observeId(dn->shipmentId());
             observeId(dn->debitNoteId());
@@ -433,7 +662,7 @@ std::string BookingShipmentService::generateUniqueBookingShipmentId() const {
             !repository_.existsShipment(candidate) &&
             !repository_.existsCustomerOperation(candidate) &&
             !repository_.existsDebitNote(candidate) &&
-            !hasAnyDebitNoteForShipment(repository_, candidate)) {
+            !hasDebitNoteForShipmentIn(debitNotes, candidate)) {
             return candidate;
         }
     }
@@ -472,7 +701,7 @@ BookingShipmentResult BookingShipmentService::createBookingAndShipment(
             "Only NVDH is authorized to create Booking and Shipment.");
     }
 
-    const std::optional<std::string> cleanCustomerId = tryNormalizeIdentifier(customerId);
+    const std::optional<std::string> cleanCustomerId = text::tryNormalizeIdentifier(customerId);
     if (!cleanCustomerId.has_value()) {
         return rejectWithAudit(
             auditLog_,
@@ -484,7 +713,7 @@ BookingShipmentResult BookingShipmentService::createBookingAndShipment(
             "customerId must not be empty or contain internal whitespace.");
     }
 
-    const std::optional<std::string> cleanLineId = tryNormalizeIdentifier(shippingLineId);
+    const std::optional<std::string> cleanLineId = text::tryNormalizeIdentifier(shippingLineId);
     if (!cleanLineId.has_value()) {
         return rejectWithAudit(
             auditLog_,
@@ -496,7 +725,7 @@ BookingShipmentResult BookingShipmentService::createBookingAndShipment(
             "shippingLineId must not be empty or contain internal whitespace.");
     }
 
-    const std::optional<std::string> cleanRouteId = tryNormalizeIdentifier(routeId);
+    const std::optional<std::string> cleanRouteId = text::tryNormalizeIdentifier(routeId);
     if (!cleanRouteId.has_value()) {
         return rejectWithAudit(
             auditLog_,
@@ -599,18 +828,8 @@ BookingShipmentResult BookingShipmentService::createBookingAndShipment(
                                  now,
                                  cutOffTime,
                                  cargoItems);
-        (void)candidateBooking->calculateTotalCargoValue();
         candidateShipment.emplace(generatedId, *cleanLineId, *cleanRouteId, now);
     } catch (const std::invalid_argument& ex) {
-        return rejectWithAudit(
-            auditLog_,
-            roleToString(Role::NVDH),
-            kOpCreateBookingShipment,
-            cleanCorrelationId,
-            BookingShipmentStatus::InvalidInput,
-            {AffectedObjectChange("Booking", generatedId, "", "")},
-            ex.what());
-    } catch (const std::overflow_error& ex) {
         return rejectWithAudit(
             auditLog_,
             roleToString(Role::NVDH),
@@ -682,40 +901,16 @@ BookingShipmentResult BookingShipmentService::createBookingAndShipment(
             syncFailureReason);
     }
 
-    bool logged = false;
-    std::string postCommitError;
-    try {
-        logged = auditLog_.recordSuccess(
-            Role::NVDH,
-            kOpCreateBookingShipment,
-            cleanCorrelationId,
-            AuditActionKind::Create,
-            std::move(affectedObjects));
-    } catch (const std::exception& ex) {
-        logged = false;
-        postCommitError = ex.what();
-    } catch (...) {
-        logged = false;
-        postCommitError = "unknown post-commit exception";
-    }
-    if (!logged) {
-        std::string message =
-            "Booking and Shipment persisted in repository, but audit logging failed (EC-17)";
-        message += postCommitError.empty() ? "." : (": " + postCommitError);
-        return BookingShipmentResult::failure(
-            BookingShipmentStatus::AuditLogFailed,
-            false,
-            generatedId,
-            std::move(*candidateBooking),
-            std::move(*candidateShipment),
-            std::move(message));
-    }
-
-    return BookingShipmentResult::success(
-        generatedId,
+    return finalizeCommittedAudit(
+        auditLog_,
+        kOpCreateBookingShipment,
+        cleanCorrelationId,
+        AuditActionKind::Create,
+        std::move(affectedObjects),
+        std::move(generatedId),
         std::move(*candidateBooking),
         std::move(*candidateShipment),
-        true,
+        "Booking and Shipment persisted in repository",
         "Booking and Shipment created successfully.");
 }
 
@@ -749,7 +944,7 @@ BookingShipmentResult BookingShipmentService::assignContainer(
             "Only NVDH is authorized to assign a container.");
     }
 
-    const std::optional<std::string> cleanShipmentId = tryNormalizeIdentifier(shipmentId);
+    const std::optional<std::string> cleanShipmentId = text::tryNormalizeIdentifier(shipmentId);
     if (!cleanShipmentId.has_value()) {
         return rejectWithAudit(
             auditLog_,
@@ -761,7 +956,7 @@ BookingShipmentResult BookingShipmentService::assignContainer(
             "shipmentId must not be empty or contain internal whitespace.");
     }
 
-    const std::optional<std::string> cleanContainerId = tryNormalizeIdentifier(containerId);
+    const std::optional<std::string> cleanContainerId = text::tryNormalizeIdentifier(containerId);
     if (!cleanContainerId.has_value()) {
         return rejectWithAudit(
             auditLog_,
@@ -773,32 +968,15 @@ BookingShipmentResult BookingShipmentService::assignContainer(
             "containerId must not be empty or contain internal whitespace.");
     }
 
-    const Booking* existingBooking = repository_.findBookingById(*cleanShipmentId);
-    const Shipment* existingShipment = repository_.findShipmentById(*cleanShipmentId);
-    if (existingBooking == nullptr && existingShipment == nullptr) {
-        return rejectWithAudit(
-            auditLog_,
-            roleToString(Role::NVDH),
-            kOpAssignContainer,
-            cleanCorrelationId,
-            BookingShipmentStatus::BookingOrShipmentNotFound,
-            {AffectedObjectChange("Shipment", *cleanShipmentId, "", "")},
-            "Booking and Shipment not found: " + *cleanShipmentId);
-    }
-    if (existingBooking == nullptr || existingShipment == nullptr) {
-        return rejectWithAudit(
-            auditLog_,
-            roleToString(Role::NVDH),
-            kOpAssignContainer,
-            cleanCorrelationId,
-            BookingShipmentStatus::DataInconsistency,
-            {AffectedObjectChange("Shipment", *cleanShipmentId, "", "")},
-            "Booking and Shipment pair is inconsistent for id: " + *cleanShipmentId);
+    LoadedBookingShipmentPair loaded = loadVerifiedBookingShipmentPair(
+        repository_, auditLog_, kOpAssignContainer, cleanCorrelationId, *cleanShipmentId, false);
+    if (loaded.errorResult.has_value()) {
+        return std::move(*loaded.errorResult);
     }
 
-    const Booking bookingCopy = *existingBooking;
-    const std::string shipmentBeforeSnap = snapshotShipment(*existingShipment);
-    Shipment updatedShipment = *existingShipment;
+    Booking bookingCopy = std::move(*loaded.booking);
+    const std::string shipmentBeforeSnap = std::move(loaded.shipmentBeforeSnap);
+    Shipment updatedShipment = std::move(*loaded.shipment);
 
     const Container* existingContainer = repository_.findContainerById(*cleanContainerId);
     if (existingContainer == nullptr) {
@@ -879,6 +1057,11 @@ BookingShipmentResult BookingShipmentService::assignContainer(
     const std::string shipmentAfterSnap = snapshotShipment(updatedShipment);
     const std::string containerAfterSnap = snapshotContainer(updatedContainer);
 
+    std::vector<AffectedObjectChange> affectedObjects;
+    affectedObjects.reserve(2);
+    affectedObjects.emplace_back("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentAfterSnap);
+    affectedObjects.emplace_back("Container", *cleanContainerId, containerBeforeSnap, containerAfterSnap);
+
     std::unique_ptr<AllocateContainerCommand> undoCommand;
     try {
         TransactionScope scope(repository_);
@@ -904,48 +1087,21 @@ BookingShipmentResult BookingShipmentService::assignContainer(
             std::string("Failed to persist container assignment: ") + ex.what());
     }
 
-    bool logged = false;
-    std::string postCommitError;
-    try {
-        if (undoService_ != nullptr) {
-            undoService_->registerCommand(Role::NVDH, std::move(undoCommand));
-        }
-        std::vector<AffectedObjectChange> affectedObjects;
-        affectedObjects.reserve(2);
-        affectedObjects.emplace_back("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentAfterSnap);
-        affectedObjects.emplace_back("Container", *cleanContainerId, containerBeforeSnap, containerAfterSnap);
-        logged = auditLog_.recordSuccess(
-            Role::NVDH,
-            kOpAssignContainer,
-            cleanCorrelationId,
-            AuditActionKind::Update,
-            std::move(affectedObjects));
-    } catch (const std::exception& ex) {
-        logged = false;
-        postCommitError = ex.what();
-    } catch (...) {
-        logged = false;
-        postCommitError = "unknown post-commit exception";
-    }
-    if (!logged) {
-        std::string message =
-            "Container assigned in repository, but audit logging failed (EC-17)";
-        message += postCommitError.empty() ? "." : (": " + postCommitError);
-        return BookingShipmentResult::failure(
-            BookingShipmentStatus::AuditLogFailed,
-            false,
-            *cleanShipmentId,
-            bookingCopy,
-            std::move(updatedShipment),
-            std::move(message));
-    }
+    const std::string undoError =
+        tryRegisterUndoCommand(undoService_, Role::NVDH, std::move(undoCommand));
 
-    return BookingShipmentResult::success(
+    return finalizeCommittedAudit(
+        auditLog_,
+        kOpAssignContainer,
+        cleanCorrelationId,
+        AuditActionKind::Update,
+        std::move(affectedObjects),
         *cleanShipmentId,
-        bookingCopy,
+        std::move(bookingCopy),
         std::move(updatedShipment),
-        true,
-        "Container assigned to Shipment successfully.");
+        "Container assigned in repository",
+        "Container assigned to Shipment successfully.",
+        undoError);
 }
 
 BookingShipmentResult BookingShipmentService::advanceShipmentStatus(
@@ -978,7 +1134,7 @@ BookingShipmentResult BookingShipmentService::advanceShipmentStatus(
             "Only NVDH is authorized to advance Shipment status.");
     }
 
-    const std::optional<std::string> cleanShipmentId = tryNormalizeIdentifier(shipmentId);
+    const std::optional<std::string> cleanShipmentId = text::tryNormalizeIdentifier(shipmentId);
     if (!cleanShipmentId.has_value()) {
         return rejectWithAudit(
             auditLog_,
@@ -1001,32 +1157,15 @@ BookingShipmentResult BookingShipmentService::advanceShipmentStatus(
             "Invalid target ShipmentStatus.");
     }
 
-    const Booking* existingBooking = repository_.findBookingById(*cleanShipmentId);
-    const Shipment* existingShipment = repository_.findShipmentById(*cleanShipmentId);
-    if (existingBooking == nullptr && existingShipment == nullptr) {
-        return rejectWithAudit(
-            auditLog_,
-            roleToString(Role::NVDH),
-            kOpAdvanceShipmentStatus,
-            cleanCorrelationId,
-            BookingShipmentStatus::BookingOrShipmentNotFound,
-            {AffectedObjectChange("Shipment", *cleanShipmentId, "", "")},
-            "Booking and Shipment not found: " + *cleanShipmentId);
-    }
-    if (existingBooking == nullptr || existingShipment == nullptr) {
-        return rejectWithAudit(
-            auditLog_,
-            roleToString(Role::NVDH),
-            kOpAdvanceShipmentStatus,
-            cleanCorrelationId,
-            BookingShipmentStatus::DataInconsistency,
-            {AffectedObjectChange("Shipment", *cleanShipmentId, "", "")},
-            "Booking and Shipment pair is inconsistent for id: " + *cleanShipmentId);
+    LoadedBookingShipmentPair loaded = loadVerifiedBookingShipmentPair(
+        repository_, auditLog_, kOpAdvanceShipmentStatus, cleanCorrelationId, *cleanShipmentId, false);
+    if (loaded.errorResult.has_value()) {
+        return std::move(*loaded.errorResult);
     }
 
-    const Booking bookingCopy = *existingBooking;
-    const std::string shipmentBeforeSnap = snapshotShipment(*existingShipment);
-    Shipment updatedShipment = *existingShipment;
+    Booking bookingCopy = std::move(*loaded.booking);
+    const std::string shipmentBeforeSnap = std::move(loaded.shipmentBeforeSnap);
+    Shipment updatedShipment = std::move(*loaded.shipment);
 
     const DateTime now = clock_.now();
     try {
@@ -1052,53 +1191,45 @@ BookingShipmentResult BookingShipmentService::advanceShipmentStatus(
     }
 
     // Khi hoàn thành lô hàng (Completed), tự động thu hồi vỏ container nếu đang gắn (C-19).
-    std::optional<Container> releasedContainer;
-    std::string containerBeforeSnap;
-    std::string containerAfterSnap;
-    if (nextStatus == ShipmentStatus::Completed && updatedShipment.getContainerId().has_value()) {
-        const std::string linkedContainerId = *updatedShipment.getContainerId();
-        const Container* existingContainer = repository_.findContainerById(linkedContainerId);
-        if (existingContainer == nullptr ||
-            !existingContainer->isInUse() ||
-            existingContainer->getShipmentId() != *cleanShipmentId) {
-            return rejectWithAudit(
-                auditLog_,
-                roleToString(Role::NVDH),
-                kOpAdvanceShipmentStatus,
-                cleanCorrelationId,
-                BookingShipmentStatus::DataInconsistency,
-                {
-                    AffectedObjectChange("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentBeforeSnap),
-                    AffectedObjectChange("Container", linkedContainerId,
-                                         existingContainer != nullptr ? snapshotContainer(*existingContainer) : "",
-                                         existingContainer != nullptr ? snapshotContainer(*existingContainer) : "")
-                },
-                "Linked Container is missing or not InUse by this Shipment during completion: " +
-                    linkedContainerId);
+    ContainerReleasePlan releasePlan;
+    if (nextStatus == ShipmentStatus::Completed) {
+        releasePlan = prepareContainerRelease(
+            repository_,
+            auditLog_,
+            kOpAdvanceShipmentStatus,
+            cleanCorrelationId,
+            *cleanShipmentId,
+            updatedShipment,
+            shipmentBeforeSnap,
+            nullptr,
+            "completion");
+        if (releasePlan.errorResult.has_value()) {
+            return std::move(*releasePlan.errorResult);
         }
-
-        containerBeforeSnap = snapshotContainer(*existingContainer);
-        releasedContainer.emplace(*existingContainer);
-        releasedContainer->release();
-        updatedShipment.detachContainer();
-        containerAfterSnap = snapshotContainer(*releasedContainer);
     }
 
     const std::string shipmentAfterSnap = snapshotShipment(updatedShipment);
 
+    std::vector<AffectedObjectChange> affectedObjects;
+    affectedObjects.emplace_back("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentAfterSnap);
+    if (releasePlan.releasedContainer.has_value()) {
+        affectedObjects.emplace_back("Container", releasePlan.releasedContainer->getContainerId(),
+                                     releasePlan.containerBeforeSnap, releasePlan.containerAfterSnap);
+    }
+
     try {
         TransactionScope scope(repository_);
         repository_.saveShipment(updatedShipment);
-        if (releasedContainer.has_value()) {
-            repository_.saveContainer(*releasedContainer);
+        if (releasePlan.releasedContainer.has_value()) {
+            repository_.saveContainer(*releasePlan.releasedContainer);
         }
         scope.commit();
     } catch (const std::exception& ex) {
         std::vector<AffectedObjectChange> failedObjects;
         failedObjects.emplace_back("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentBeforeSnap);
-        if (releasedContainer.has_value()) {
-            failedObjects.emplace_back("Container", releasedContainer->getContainerId(),
-                                       containerBeforeSnap, containerBeforeSnap);
+        if (releasePlan.releasedContainer.has_value()) {
+            failedObjects.emplace_back("Container", releasePlan.releasedContainer->getContainerId(),
+                                       releasePlan.containerBeforeSnap, releasePlan.containerBeforeSnap);
         }
         return rejectWithAudit(
             auditLog_,
@@ -1110,46 +1241,16 @@ BookingShipmentResult BookingShipmentService::advanceShipmentStatus(
             std::string("Failed to persist Shipment status update: ") + ex.what());
     }
 
-    bool logged = false;
-    std::string postCommitError;
-    try {
-        std::vector<AffectedObjectChange> affectedObjects;
-        affectedObjects.emplace_back("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentAfterSnap);
-        if (releasedContainer.has_value()) {
-            affectedObjects.emplace_back("Container", releasedContainer->getContainerId(),
-                                         containerBeforeSnap, containerAfterSnap);
-        }
-        logged = auditLog_.recordSuccess(
-            Role::NVDH,
-            kOpAdvanceShipmentStatus,
-            cleanCorrelationId,
-            AuditActionKind::Update,
-            std::move(affectedObjects));
-    } catch (const std::exception& ex) {
-        logged = false;
-        postCommitError = ex.what();
-    } catch (...) {
-        logged = false;
-        postCommitError = "unknown post-commit exception";
-    }
-    if (!logged) {
-        std::string message =
-            "Shipment status persisted in repository, but audit logging failed (EC-17)";
-        message += postCommitError.empty() ? "." : (": " + postCommitError);
-        return BookingShipmentResult::failure(
-            BookingShipmentStatus::AuditLogFailed,
-            false,
-            *cleanShipmentId,
-            bookingCopy,
-            std::move(updatedShipment),
-            std::move(message));
-    }
-
-    return BookingShipmentResult::success(
+    return finalizeCommittedAudit(
+        auditLog_,
+        kOpAdvanceShipmentStatus,
+        cleanCorrelationId,
+        AuditActionKind::Update,
+        std::move(affectedObjects),
         *cleanShipmentId,
-        bookingCopy,
+        std::move(bookingCopy),
         std::move(updatedShipment),
-        true,
+        "Shipment status persisted in repository",
         "Shipment status advanced successfully.");
 }
 
@@ -1183,7 +1284,7 @@ BookingShipmentResult BookingShipmentService::cancelBookingAndShipment(
             "Only NVDH is authorized to cancel Booking and Shipment.");
     }
 
-    const std::optional<std::string> cleanBookingId = tryNormalizeIdentifier(bookingId);
+    const std::optional<std::string> cleanBookingId = text::tryNormalizeIdentifier(bookingId);
     if (!cleanBookingId.has_value()) {
         return rejectWithAudit(
             auditLog_,
@@ -1195,43 +1296,16 @@ BookingShipmentResult BookingShipmentService::cancelBookingAndShipment(
             "bookingId must not be empty or contain internal whitespace.");
     }
 
-    const Booking* existingBooking = repository_.findBookingById(*cleanBookingId);
-    const Shipment* existingShipment = repository_.findShipmentById(*cleanBookingId);
-    if (existingBooking == nullptr && existingShipment == nullptr) {
-        return rejectWithAudit(
-            auditLog_,
-            roleToString(Role::NVDH),
-            kOpCancelBookingShipment,
-            cleanCorrelationId,
-            BookingShipmentStatus::BookingOrShipmentNotFound,
-            {
-                AffectedObjectChange("Booking", *cleanBookingId, "", ""),
-                AffectedObjectChange("Shipment", *cleanBookingId, "", "")
-            },
-            "Booking and Shipment not found: " + *cleanBookingId);
-    }
-    if (existingBooking == nullptr || existingShipment == nullptr) {
-        return rejectWithAudit(
-            auditLog_,
-            roleToString(Role::NVDH),
-            kOpCancelBookingShipment,
-            cleanCorrelationId,
-            BookingShipmentStatus::DataInconsistency,
-            {
-                AffectedObjectChange("Booking", *cleanBookingId,
-                                     existingBooking != nullptr ? snapshotBooking(*existingBooking) : "",
-                                     existingBooking != nullptr ? snapshotBooking(*existingBooking) : ""),
-                AffectedObjectChange("Shipment", *cleanBookingId,
-                                     existingShipment != nullptr ? snapshotShipment(*existingShipment) : "",
-                                     existingShipment != nullptr ? snapshotShipment(*existingShipment) : "")
-            },
-            "Booking and Shipment pair is inconsistent for id: " + *cleanBookingId);
+    LoadedBookingShipmentPair loaded = loadVerifiedBookingShipmentPair(
+        repository_, auditLog_, kOpCancelBookingShipment, cleanCorrelationId, *cleanBookingId, true);
+    if (loaded.errorResult.has_value()) {
+        return std::move(*loaded.errorResult);
     }
 
-    const std::string bookingBeforeSnap = snapshotBooking(*existingBooking);
-    const std::string shipmentBeforeSnap = snapshotShipment(*existingShipment);
-    Booking updatedBooking = *existingBooking;
-    Shipment updatedShipment = *existingShipment;
+    const std::string bookingBeforeSnap = std::move(loaded.bookingBeforeSnap);
+    const std::string shipmentBeforeSnap = std::move(loaded.shipmentBeforeSnap);
+    Booking updatedBooking = std::move(*loaded.booking);
+    Shipment updatedShipment = std::move(*loaded.shipment);
 
     if (hasAnyDebitNoteForShipment(repository_, *cleanBookingId)) {
         return rejectWithAudit(
@@ -1278,37 +1352,18 @@ BookingShipmentResult BookingShipmentService::cancelBookingAndShipment(
     }
 
     // Nếu Shipment đang gắn container, thu hồi container nguyên tử trong cùng giao dịch (C-19).
-    std::optional<Container> releasedContainer;
-    std::string containerBeforeSnap;
-    std::string containerAfterSnap;
-    if (updatedShipment.getContainerId().has_value()) {
-        const std::string linkedContainerId = *updatedShipment.getContainerId();
-        const Container* existingContainer = repository_.findContainerById(linkedContainerId);
-        if (existingContainer == nullptr ||
-            !existingContainer->isInUse() ||
-            existingContainer->getShipmentId() != *cleanBookingId) {
-            return rejectWithAudit(
-                auditLog_,
-                roleToString(Role::NVDH),
-                kOpCancelBookingShipment,
-                cleanCorrelationId,
-                BookingShipmentStatus::DataInconsistency,
-                {
-                    AffectedObjectChange("Booking", *cleanBookingId, bookingBeforeSnap, bookingBeforeSnap),
-                    AffectedObjectChange("Shipment", *cleanBookingId, shipmentBeforeSnap, shipmentBeforeSnap),
-                    AffectedObjectChange("Container", linkedContainerId,
-                                         existingContainer != nullptr ? snapshotContainer(*existingContainer) : "",
-                                         existingContainer != nullptr ? snapshotContainer(*existingContainer) : "")
-                },
-                "Linked Container is missing or not InUse by this Shipment during cancellation: " +
-                    linkedContainerId);
-        }
-
-        containerBeforeSnap = snapshotContainer(*existingContainer);
-        releasedContainer.emplace(*existingContainer);
-        releasedContainer->release();
-        updatedShipment.detachContainer();
-        containerAfterSnap = snapshotContainer(*releasedContainer);
+    ContainerReleasePlan releasePlan = prepareContainerRelease(
+        repository_,
+        auditLog_,
+        kOpCancelBookingShipment,
+        cleanCorrelationId,
+        *cleanBookingId,
+        updatedShipment,
+        shipmentBeforeSnap,
+        &bookingBeforeSnap,
+        "cancellation");
+    if (releasePlan.errorResult.has_value()) {
+        return std::move(*releasePlan.errorResult);
     }
 
     const std::string bookingAfterSnap = snapshotBooking(updatedBooking);
@@ -1317,9 +1372,9 @@ BookingShipmentResult BookingShipmentService::cancelBookingAndShipment(
     std::vector<AffectedObjectChange> affectedObjects;
     affectedObjects.emplace_back("Booking", *cleanBookingId, bookingBeforeSnap, bookingAfterSnap);
     affectedObjects.emplace_back("Shipment", *cleanBookingId, shipmentBeforeSnap, shipmentAfterSnap);
-    if (releasedContainer.has_value()) {
-        affectedObjects.emplace_back("Container", releasedContainer->getContainerId(),
-                                     containerBeforeSnap, containerAfterSnap);
+    if (releasePlan.releasedContainer.has_value()) {
+        affectedObjects.emplace_back("Container", releasePlan.releasedContainer->getContainerId(),
+                                     releasePlan.containerBeforeSnap, releasePlan.containerAfterSnap);
     }
 
     std::optional<BookingShipmentStatus> syncFailureStatus;
@@ -1328,8 +1383,8 @@ BookingShipmentResult BookingShipmentService::cancelBookingAndShipment(
         TransactionScope scope(repository_);
         repository_.saveBooking(updatedBooking);
         repository_.saveShipment(updatedShipment);
-        if (releasedContainer.has_value()) {
-            repository_.saveContainer(*releasedContainer);
+        if (releasePlan.releasedContainer.has_value()) {
+            repository_.saveContainer(*releasePlan.releasedContainer);
         }
 
         if (customerOperationService_ != nullptr) {
@@ -1353,9 +1408,9 @@ BookingShipmentResult BookingShipmentService::cancelBookingAndShipment(
         std::vector<AffectedObjectChange> failedObjects;
         failedObjects.emplace_back("Booking", *cleanBookingId, bookingBeforeSnap, bookingBeforeSnap);
         failedObjects.emplace_back("Shipment", *cleanBookingId, shipmentBeforeSnap, shipmentBeforeSnap);
-        if (releasedContainer.has_value()) {
-            failedObjects.emplace_back("Container", releasedContainer->getContainerId(),
-                                       containerBeforeSnap, containerBeforeSnap);
+        if (releasePlan.releasedContainer.has_value()) {
+            failedObjects.emplace_back("Container", releasePlan.releasedContainer->getContainerId(),
+                                       releasePlan.containerBeforeSnap, releasePlan.containerBeforeSnap);
         }
         return rejectWithAudit(
             auditLog_,
@@ -1371,9 +1426,9 @@ BookingShipmentResult BookingShipmentService::cancelBookingAndShipment(
         std::vector<AffectedObjectChange> failedObjects;
         failedObjects.emplace_back("Booking", *cleanBookingId, bookingBeforeSnap, bookingBeforeSnap);
         failedObjects.emplace_back("Shipment", *cleanBookingId, shipmentBeforeSnap, shipmentBeforeSnap);
-        if (releasedContainer.has_value()) {
-            failedObjects.emplace_back("Container", releasedContainer->getContainerId(),
-                                       containerBeforeSnap, containerBeforeSnap);
+        if (releasePlan.releasedContainer.has_value()) {
+            failedObjects.emplace_back("Container", releasePlan.releasedContainer->getContainerId(),
+                                       releasePlan.containerBeforeSnap, releasePlan.containerBeforeSnap);
         }
         return rejectWithAudit(
             auditLog_,
@@ -1385,40 +1440,16 @@ BookingShipmentResult BookingShipmentService::cancelBookingAndShipment(
             syncFailureReason);
     }
 
-    bool logged = false;
-    std::string postCommitError;
-    try {
-        logged = auditLog_.recordSuccess(
-            Role::NVDH,
-            kOpCancelBookingShipment,
-            cleanCorrelationId,
-            AuditActionKind::Update,
-            std::move(affectedObjects));
-    } catch (const std::exception& ex) {
-        logged = false;
-        postCommitError = ex.what();
-    } catch (...) {
-        logged = false;
-        postCommitError = "unknown post-commit exception";
-    }
-    if (!logged) {
-        std::string message =
-            "Booking and Shipment cancelled in repository, but audit logging failed (EC-17)";
-        message += postCommitError.empty() ? "." : (": " + postCommitError);
-        return BookingShipmentResult::failure(
-            BookingShipmentStatus::AuditLogFailed,
-            false,
-            *cleanBookingId,
-            std::move(updatedBooking),
-            std::move(updatedShipment),
-            std::move(message));
-    }
-
-    return BookingShipmentResult::success(
+    return finalizeCommittedAudit(
+        auditLog_,
+        kOpCancelBookingShipment,
+        cleanCorrelationId,
+        AuditActionKind::Update,
+        std::move(affectedObjects),
         *cleanBookingId,
         std::move(updatedBooking),
         std::move(updatedShipment),
-        true,
+        "Booking and Shipment cancelled in repository",
         "Booking and Shipment cancelled successfully.");
 }
 
@@ -1454,7 +1485,7 @@ BookingShipmentResult BookingShipmentService::recordSurcharge(
             "Only NVDH is authorized to record Shipment surcharges.");
     }
 
-    const std::optional<std::string> cleanShipmentId = tryNormalizeIdentifier(shipmentId);
+    const std::optional<std::string> cleanShipmentId = text::tryNormalizeIdentifier(shipmentId);
     if (!cleanShipmentId.has_value()) {
         return rejectWithAudit(
             auditLog_,
@@ -1477,32 +1508,15 @@ BookingShipmentResult BookingShipmentService::recordSurcharge(
             "SurchargeType is outside the closed SSOT catalog (THC, SealFee, BillOfLadingFee).");
     }
 
-    const Booking* existingBooking = repository_.findBookingById(*cleanShipmentId);
-    const Shipment* existingShipment = repository_.findShipmentById(*cleanShipmentId);
-    if (existingBooking == nullptr && existingShipment == nullptr) {
-        return rejectWithAudit(
-            auditLog_,
-            roleToString(Role::NVDH),
-            kOpRecordSurcharge,
-            cleanCorrelationId,
-            BookingShipmentStatus::BookingOrShipmentNotFound,
-            {AffectedObjectChange("Shipment", *cleanShipmentId, "", "")},
-            "Booking and Shipment not found: " + *cleanShipmentId);
-    }
-    if (existingBooking == nullptr || existingShipment == nullptr) {
-        return rejectWithAudit(
-            auditLog_,
-            roleToString(Role::NVDH),
-            kOpRecordSurcharge,
-            cleanCorrelationId,
-            BookingShipmentStatus::DataInconsistency,
-            {AffectedObjectChange("Shipment", *cleanShipmentId, "", "")},
-            "Booking and Shipment pair is inconsistent for id: " + *cleanShipmentId);
+    LoadedBookingShipmentPair loaded = loadVerifiedBookingShipmentPair(
+        repository_, auditLog_, kOpRecordSurcharge, cleanCorrelationId, *cleanShipmentId, false);
+    if (loaded.errorResult.has_value()) {
+        return std::move(*loaded.errorResult);
     }
 
-    const Booking bookingCopy = *existingBooking;
-    const std::string shipmentBeforeSnap = snapshotShipment(*existingShipment);
-    Shipment updatedShipment = *existingShipment;
+    Booking bookingCopy = std::move(*loaded.booking);
+    const std::string shipmentBeforeSnap = std::move(loaded.shipmentBeforeSnap);
+    Shipment updatedShipment = std::move(*loaded.shipment);
 
     if (hasAnyDebitNoteForShipment(repository_, *cleanShipmentId)) {
         return rejectWithAudit(
@@ -1541,6 +1555,9 @@ BookingShipmentResult BookingShipmentService::recordSurcharge(
 
     const std::string shipmentAfterSnap = snapshotShipment(updatedShipment);
 
+    std::vector<AffectedObjectChange> affectedObjects;
+    affectedObjects.emplace_back("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentAfterSnap);
+
     std::unique_ptr<RecordSurchargeCommand> undoCommand;
     try {
         TransactionScope scope(repository_);
@@ -1562,46 +1579,21 @@ BookingShipmentResult BookingShipmentService::recordSurcharge(
             std::string("Failed to persist Shipment surcharge: ") + ex.what());
     }
 
-    bool logged = false;
-    std::string postCommitError;
-    try {
-        if (undoService_ != nullptr) {
-            undoService_->registerCommand(Role::NVDH, std::move(undoCommand));
-        }
-        std::vector<AffectedObjectChange> affectedObjects;
-        affectedObjects.emplace_back("Shipment", *cleanShipmentId, shipmentBeforeSnap, shipmentAfterSnap);
-        logged = auditLog_.recordSuccess(
-            Role::NVDH,
-            kOpRecordSurcharge,
-            cleanCorrelationId,
-            AuditActionKind::Update,
-            std::move(affectedObjects));
-    } catch (const std::exception& ex) {
-        logged = false;
-        postCommitError = ex.what();
-    } catch (...) {
-        logged = false;
-        postCommitError = "unknown post-commit exception";
-    }
-    if (!logged) {
-        std::string message =
-            "Surcharge persisted in repository, but audit logging failed (EC-17)";
-        message += postCommitError.empty() ? "." : (": " + postCommitError);
-        return BookingShipmentResult::failure(
-            BookingShipmentStatus::AuditLogFailed,
-            false,
-            *cleanShipmentId,
-            bookingCopy,
-            std::move(updatedShipment),
-            std::move(message));
-    }
+    const std::string undoError =
+        tryRegisterUndoCommand(undoService_, Role::NVDH, std::move(undoCommand));
 
-    return BookingShipmentResult::success(
+    return finalizeCommittedAudit(
+        auditLog_,
+        kOpRecordSurcharge,
+        cleanCorrelationId,
+        AuditActionKind::Update,
+        std::move(affectedObjects),
         *cleanShipmentId,
-        bookingCopy,
+        std::move(bookingCopy),
         std::move(updatedShipment),
-        true,
-        "Surcharge recorded successfully.");
+        "Surcharge persisted in repository",
+        "Surcharge recorded successfully.",
+        undoError);
 }
 
 BookingShipmentResult BookingShipmentService::recordSurcharge(
@@ -1676,7 +1668,7 @@ BookingShipmentResult BookingShipmentService::findBookingAndShipment(
             "Invalid or missing role code.");
     }
 
-    const std::optional<std::string> cleanBookingId = tryNormalizeIdentifier(bookingId);
+    const std::optional<std::string> cleanBookingId = text::tryNormalizeIdentifier(bookingId);
     if (!cleanBookingId.has_value()) {
         return BookingShipmentResult::failure(
             BookingShipmentStatus::BookingOrShipmentNotFound,
@@ -1706,6 +1698,15 @@ BookingShipmentResult BookingShipmentService::findBookingAndShipment(
             existingBooking != nullptr ? std::optional<Booking>(*existingBooking) : std::nullopt,
             existingShipment != nullptr ? std::optional<Shipment>(*existingShipment) : std::nullopt,
             "Booking and Shipment pair is inconsistent for id: " + *cleanBookingId);
+    }
+    if (!isBookingShipmentPairConsistent(*existingBooking, *existingShipment)) {
+        return BookingShipmentResult::failure(
+            BookingShipmentStatus::DataInconsistency,
+            false,
+            *cleanBookingId,
+            *existingBooking,
+            *existingShipment,
+            "Booking and Shipment pair metadata or status is inconsistent for id: " + *cleanBookingId);
     }
 
     return BookingShipmentResult::success(
