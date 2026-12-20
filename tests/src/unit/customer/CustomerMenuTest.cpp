@@ -285,10 +285,12 @@ void testValidFlows() {
     CustomerOperationQueryService queryService(repo, auditLog);
     CustomerMenu menu(profileService, queryService);
 
-    // NVDH: tạo KH-01, tạo KH-02, cập nhật KH-01 (cả tên & SĐT), tra cứu KH-01, liệt kê, thoát
+    // NVDH: tạo KH-01, tạo KH-02 (Enter correlationId), tạo KH-03 (Enter correlationId -> khác KH-02),
+    // cập nhật KH-01 (cả tên & SĐT), tra cứu KH-01, liệt kê, thoát
     std::istringstream nvdhIn(
         "1\nKH-01\nNguyen Van A\n0901234567\nCORR-C1\n"
         "1\nKH-02\nTran Thi B\n0912345678\n\n"
+        "1\nKH-03\nLe Van C\n0923456789\n\n"
         "2\nKH-01\ny\nNguyen Van An\ny\n0987654321\nCORR-U1\n"
         "3\nKH-01\n\n"
         "4\n\n"
@@ -300,10 +302,18 @@ void testValidFlows() {
     check(contains(nvdhText, "THANH CONG [Succeeded]"), "valid: NVDH create/update succeeded");
     check(contains(nvdhText, "Nguyen Van An"), "valid: updated fullName displayed");
     check(contains(nvdhText, "0987654321"), "valid: updated phoneNumber displayed");
-    check(contains(nvdhText, "Danh sach khach hang (2 ho so)"), "valid: 2 customers listed");
+    check(contains(nvdhText, "Danh sach khach hang (3 ho so)"), "valid: 3 customers listed");
     check(repo.findCustomerById("KH-01") != nullptr &&
               repo.findCustomerById("KH-01")->getFullName() == "Nguyen Van An",
           "valid: KH-01 persisted with updated name");
+
+    // P2-5: Kiểm chứng 2 lần nhấn Enter liên tiếp tạo 2 correlationId mặc định khác nhau.
+    const auto allLogs = logger.readAll();
+    check(allLogs.size() >= 4 &&
+              allLogs[1].correlationId() != allLogs[2].correlationId() &&
+              allLogs[1].correlationId().find("CREATE_CUSTOMER-") == 0 &&
+              allLogs[2].correlationId().find("CREATE_CUSTOMER-") == 0,
+          "P2-5: default correlationId auto-increments uniquely across calls");
 
     // Gắn dữ liệu hoạt động cho KH-01 và kiểm tra NVCT tra cứu (tất cả & lọc Completed)
     seedOperationsForCustomer(repo, "KH-01");
@@ -510,6 +520,9 @@ void testViolationCases() {
         std::ostringstream out;
         menu.run("NVCT", in, out);
         check(contains(out.str(), "[DataInconsistency]"), "violation: EC1-16 DataInconsistency shown");
+        check(auditLog.findByCorrelationId("CORR-EC1-16").size() == 1 &&
+                  !auditLog.findByCorrelationId("CORR-EC1-16")[0].succeeded(),
+              "Q3/C1-26: EC1-16 DataInconsistency recorded in AuditLog");
     }
 }
 

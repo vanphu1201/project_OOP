@@ -282,13 +282,20 @@ void testAuthorizationAndAuditLog() {
               emptyRoleEntry.actionKind() == AuditActionKind::Reject,
           "empty rawRoleCode preserved in AuditLog");
 
-    // NVCT không được cập nhật hồ sơ khách hàng.
+    // NVCT không được cập nhật hồ sơ khách hàng (C-46: lưu snapshot before == after của KH đang tồn tại).
     CustomerProfileResult nvctUpdate = service.updateCustomer(
         "NVCT", "CUST-001", std::string("New Name"), std::nullopt, "CORR-UNAUTH-3");
     check(nvctUpdate.status() == CustomerProfileStatus::Unauthorized,
           "NVCT rejected from updateCustomer");
     check(repo.findCustomerById("CUST-001")->getFullName() == "Nguyen Van A",
           "unauthorized update leaves customer unchanged");
+    const AuditLogEntry nvctUpdEntry = logger.readAll().back();
+    check(!nvctUpdEntry.succeeded() &&
+              nvctUpdEntry.affectedObjects().size() == 1 &&
+              !nvctUpdEntry.affectedObjects()[0].beforeValue().empty() &&
+              nvctUpdEntry.affectedObjects()[0].beforeValue() ==
+                  nvctUpdEntry.affectedObjects()[0].afterValue(),
+          "C-46: unauthorized update on existing customer records before == after snapshot");
 
     // Vai trò sai bị chặn khi findCustomer và listCustomers.
     CustomerProfileResult badFind = service.findCustomer("ADMIN", "CUST-001", "CORR-UNAUTH-4");
@@ -323,6 +330,17 @@ void testValidationDuplicateAndAtomicUpdate() {
     check(badId.status() == CustomerProfileStatus::InvalidInput,
           "customerId with internal whitespace rejected");
 
+    // EC1-2 / EC1-19: tạo hồ sơ với mã rỗng hoặc họ tên chỉ khoảng trắng -> InvalidInput + AuditLog.
+    CustomerProfileResult emptyId = service.createCustomer(
+        "NVDH", "", "Nguyen Van A", "0912345678", "CORR-VAL-EMPTY-ID");
+    check(emptyId.status() == CustomerProfileStatus::InvalidInput && emptyId.auditLogged(),
+          "EC1-2: empty customerId rejected with AuditLog");
+    CustomerProfileResult blankName = service.createCustomer(
+        "NVDH", "CUST-BLANK", "   ", "0912345678", "CORR-VAL-BLANK-NAME");
+    check(blankName.status() == CustomerProfileStatus::InvalidInput && blankName.auditLogged(),
+          "EC1-2: whitespace-only fullName on create rejected with AuditLog");
+    check(!repo.existsCustomer("CUST-BLANK"), "invalid blank-name create leaves repo unchanged");
+
     // Tạo hợp lệ rồi thử tạo trùng customerId (EC1-1).
     CustomerProfileResult ok = service.createCustomer(
         "NVDH", "CUST-001", "Nguyen Van A", "0912345678", "CORR-VAL-3");
@@ -340,6 +358,58 @@ void testValidationDuplicateAndAtomicUpdate() {
         "NVDH", "CUST-001", std::nullopt, std::nullopt, "CORR-UPD-1");
     check(noField.status() == CustomerProfileStatus::InvalidInput,
           "updateCustomer with no fields rejected");
+
+    // EC1-2 / EC1-19: updateCustomer với họ tên chỉ khoảng trắng -> InvalidInput + AuditLog (before == after).
+    CustomerProfileResult blankUpdName = service.updateCustomer(
+        "NVDH", "CUST-001", std::string("   "), std::nullopt, "CORR-UPD-BLANK-NAME");
+    check(blankUpdName.status() == CustomerProfileStatus::InvalidInput &&
+              blankUpdName.auditLogged(),
+          "EC1-2: whitespace-only fullName on update rejected with AuditLog");
+    check(repo.findCustomerById("CUST-001")->getFullName() == "Nguyen Van A",
+          "EC1-2: whitespace-only update preserves old fullName");
+    const AuditLogEntry blankUpdEntry = logger.readAll().back();
+    check(!blankUpdEntry.succeeded() &&
+              blankUpdEntry.affectedObjects().size() == 1 &&
+              !blankUpdEntry.affectedObjects()[0].beforeValue().empty() &&
+              blankUpdEntry.affectedObjects()[0].beforeValue() ==
+                  blankUpdEntry.affectedObjects()[0].afterValue(),
+          "C-46: failed update records before == after snapshot");
+
+    // EC1-4 (Q2): chủ động từ chối yêu cầu đổi customerId + ghi AuditLog (before == after).
+    CustomerProfileResult renameAttempt = service.updateCustomer(
+        "NVDH",
+        "CUST-001",
+        std::string("Ten Moi"),
+        std::string("0988776655"),
+        "CORR-EC1-4-RENAME",
+        std::string("CUST-999"));
+    check(!renameAttempt.succeeded() &&
+              renameAttempt.status() == CustomerProfileStatus::InvalidInput &&
+              renameAttempt.auditLogged(),
+          "EC1-4: requestedNewCustomerId differing from customerId must be rejected");
+    check(repo.findCustomerById("CUST-001")->getFullName() == "Nguyen Van A" &&
+              repo.findCustomerById("CUST-001")->getPhoneNumber() == "0912345678" &&
+              !repo.existsCustomer("CUST-999"),
+          "EC1-4: rejected rename preserves old customer and does not create new ID");
+    const AuditLogEntry ec14Entry = logger.readAll().back();
+    check(!ec14Entry.succeeded() &&
+              ec14Entry.correlationId() == "CORR-EC1-4-RENAME" &&
+              ec14Entry.affectedObjects().size() == 1 &&
+              !ec14Entry.affectedObjects()[0].beforeValue().empty() &&
+              ec14Entry.affectedObjects()[0].beforeValue() ==
+                  ec14Entry.affectedObjects()[0].afterValue(),
+          "EC1-4/C-46: rejected rename records AuditLog with before == after");
+
+    CustomerProfileResult renameBlank = service.updateCustomer(
+        "NVDH", "CUST-001", std::string("Ten Moi"), std::nullopt, "CORR-EC1-4-BLANK", std::string("   "));
+    check(renameBlank.status() == CustomerProfileStatus::InvalidInput && renameBlank.auditLogged(),
+          "EC1-4: blank requestedNewCustomerId rejected");
+
+    // Truyền requestedNewCustomerId trùng đúng customerId hiện tại (sau trim) -> hợp lệ bình thường.
+    CustomerProfileResult sameIdUpdate = service.updateCustomer(
+        "NVDH", "CUST-001", std::string("Nguyen Van A"), std::nullopt, "CORR-EC1-4-SAME", std::string("  CUST-001  "));
+    check(sameIdUpdate.succeeded(),
+          "EC1-4: requestedNewCustomerId matching current customerId is allowed");
 
     // updateCustomer nguyên tử: tên hợp lệ + SĐT sai -> từ chối cả thao tác (EC1-3, EC1-19).
     CustomerProfileResult partialBad = service.updateCustomer(

@@ -9,7 +9,9 @@
 #include "domain/customer/CustomerOperation.h"
 #include "domain/customer/CustomerOperationService.h"
 #include "domain/documents/DebitNote.h"
+#include "domain/fees/DemDetTier.h"
 #include "domain/fees/Money.h"
+#include "domain/fees/Tariff.h"
 #include "domain/interfaces/IClock.h"
 #include "domain/interfaces/IDataRepository.h"
 #include "domain/transport/Container.h"
@@ -37,6 +39,7 @@ using logistics::Booking;
 using logistics::BookingMenu;
 using logistics::BookingShipmentService;
 using logistics::BookingStatus;
+using logistics::CancellationRate;
 using logistics::CargoItem;
 using logistics::Container;
 using logistics::ContainerStatus;
@@ -46,6 +49,7 @@ using logistics::CustomerOperationService;
 using logistics::CustomerOperationStatus;
 using logistics::DateTime;
 using logistics::DebitNote;
+using logistics::DemDetTier;
 using logistics::FakeAuditLogger;
 using logistics::FakeClock;
 using logistics::IClock;
@@ -56,6 +60,8 @@ using logistics::Shipment;
 using logistics::ShipmentStatus;
 using logistics::ShippingLine;
 using logistics::ShippingRoute;
+using logistics::SurchargeType;
+using logistics::Tariff;
 using logistics::UndoService;
 
 // Kiểm chứng compile-time: cấm Copy/Move và cưỡng chế ranh giới 3 tầng.
@@ -301,11 +307,20 @@ public:
         routes_.insert_or_assign(route.getShippingRouteId(), route);
     }
 
+    void clearTariffs() { tariffs_.clear(); }
+
     logistics::Tariff* findTariffById(const std::string&) override { return nullptr; }
     const logistics::Tariff* findTariffById(const std::string&) const override { return nullptr; }
     bool existsTariff(const std::string&) const override { return false; }
-    std::vector<const logistics::Tariff*> getAllTariffs() const override { return {}; }
-    void saveTariff(const logistics::Tariff&) override {}
+    std::vector<const logistics::Tariff*> getAllTariffs() const override {
+        std::vector<const logistics::Tariff*> out;
+        out.reserve(tariffs_.size());
+        for (const auto& t : tariffs_) {
+            out.push_back(&t);
+        }
+        return out;
+    }
+    void saveTariff(const logistics::Tariff& tariff) override { tariffs_.push_back(tariff); }
 
 private:
     bool inTx_ = false;
@@ -317,6 +332,7 @@ private:
     std::unordered_map<std::string, ShippingLine> lines_;
     std::unordered_map<std::string, ShippingRoute> routes_;
     std::unordered_map<std::string, std::unique_ptr<DebitNote>> debitNotes_;
+    std::vector<Tariff> tariffs_;
 
     std::unordered_map<std::string, Booking> snapBookings_;
     std::unordered_map<std::string, Shipment> snapShipments_;
@@ -329,9 +345,28 @@ void seedCatalog(MenuBookingRepo& repo) {
     repo.saveShippingLine(ShippingLine("LINE-1", "Maersk", {"ROUTE-1"}));
     repo.saveShippingRoute(ShippingRoute("ROUTE-1", "HCM-SGP", 1100, {"LINE-1"}));
     repo.saveContainer(Container("CONT-01", ContainerStatus::Available));
+    repo.saveTariff(Tariff(
+        "LINE-1",
+        "ROUTE-1",
+        DateTime(2026, 1, 1, 0, 0, 0),
+        DateTime(2027, 1, 1, 0, 0, 0),
+        Money(12000000),
+        3,
+        3,
+        std::vector<DemDetTier>{},
+        std::vector<DemDetTier>{},
+        std::map<SurchargeType, Money>{
+            {SurchargeType::THC, Money(300000)},
+            {SurchargeType::SealFee, Money(50000)},
+            {SurchargeType::BillOfLadingFee, Money(100000)}
+        },
+        std::vector<CancellationRate>{
+            CancellationRate{0, Money(1000000)},
+            CancellationRate{24, Money(500000)}
+        }));
 }
 
-// Nhóm 1: Luồng nghiệp vụ hợp lệ đầy đủ (tạo -> gắn container -> phụ phí -> tiến trạng thái -> hủy -> tra cứu/liệt kê)
+// Nhóm 1: Luồng nghiệp vụ hợp lệ đầy đủ (tạo -> gắn container -> phụ phí tự tra Tariff -> tiến trạng thái -> hủy tự tra Tariff -> tra cứu/liệt kê)
 void testValidFlows() {
     MenuBookingRepo repo;
     seedCatalog(repo);
@@ -344,30 +379,45 @@ void testValidFlows() {
     BookingShipmentService service(repo, clock, auditLog, &opService, &undoService);
     BookingMenu menu(service);
 
-    // NVDH thực hiện vòng đời hoàn chỉnh BKG-0001 (tạo 2 dòng hàng trùng tên, gắn CONT-01, ghi 2 phụ phí, lên Completed)
-    // và tạo + gắn + hủy BKG-0002.
+    // NVDH thực hiện vòng đời hoàn chỉnh BKG-0001 (tạo 2 dòng hàng trùng tên, gắn CONT-01, ghi 2 phụ phí tự tra Tariff, lên Completed)
+    // và tạo + gắn + hủy BKG-0002 (phí hủy tự tra Tariff, không nhập tay tiền; nhấn Enter lấy correlationId tự động duy nhất).
     std::istringstream nvdhIn(
-        "1\nKH-01\nLINE-1\nROUTE-1\n2026-12-25 12:00:00\n2\nGao ST25\n100000\nGao ST25\n100000\nCORR-CREATE-1\n"
+        "1\nKH-01\nLINE-1\nROUTE-1\n2026-12-25 12:00:00\n2\nGao ST25\n100000\nGao ST25\n100000\n\n"
         "2\nBKG-0001\nCONT-01\nCORR-ASSIGN-1\n"
-        "5\nBKG-0001\nTHC\n300000\nPhi xep do\nCORR-SUR-1\n"
-        "5\nBKG-0001\nSealFee\n50000\n\nCORR-SUR-2\n"
+        "5\nBKG-0001\nTHC\nPhi xep do\nCORR-SUR-1\n"
+        "5\nBKG-0001\nSealFee\n\nCORR-SUR-2\n"
         "3\nBKG-0001\n1\nCORR-ADV-1\n"
         "3\nBKG-0001\n2\nCORR-ADV-2\n"
         "3\nBKG-0001\n3\nCORR-ADV-3\n"
-        "1\nKH-01\nLINE-1\nROUTE-1\n2026-12-26\n1\nCa phe\n250000\nCORR-CREATE-2\n"
+        "1\nKH-01\nLINE-1\nROUTE-1\n2026-12-26\n1\nCa phe\n250000\n\n"
         "2\nBKG-0002\nCONT-01\nCORR-ASSIGN-2\n"
-        "4\nBKG-0002\n500000\nCORR-CANCEL-2\n"
+        "4\nBKG-0002\nCORR-CANCEL-2\n"
         "0\n");
     std::ostringstream nvdhOut;
     menu.run("NVDH", nvdhIn, nvdhOut);
 
     const std::string nvdhText = nvdhOut.str();
     check(contains(nvdhText, "TotalCargo=200000"), "valid: duplicate CargoItem total summed (C-23)");
-    check(contains(nvdhText, "THC | Amount=300000"), "valid: THC surcharge displayed");
-    check(contains(nvdhText, "SealFee | Amount=50000"), "valid: SealFee surcharge displayed");
+    check(contains(nvdhText, "THC | Amount=300000"), "valid: THC surcharge auto-resolved from Tariff (C-24)");
+    check(contains(nvdhText, "SealFee | Amount=50000"), "valid: SealFee surcharge auto-resolved from Tariff (C-24)");
     check(contains(nvdhText, "Status=Completed"), "valid: BKG-0001 completed");
     check(contains(nvdhText, "Status=Cancelled"), "valid: BKG-0002 cancelled");
-    check(contains(nvdhText, "CancellationFee=500000"), "valid: cancellationFee displayed");
+    check(contains(nvdhText, "CancellationFee=500000"), "valid: cancellationFee auto-resolved from Tariff (C-25)");
+    check(contains(nvdhText, "[THONG BAO NVCT]"), "valid: NVCT notification displayed on Completed & Cancelled (Output-6)");
+
+    // P2-5: 2 lượt tạo nhấn Enter sinh 2 correlationId mặc định khác nhau.
+    const auto allLogs = logger.readAll();
+    check(!allLogs.empty() && allLogs[0].correlationId().find("CREATE_BOOKING_SHIPMENT-") == 0,
+          "P2-5: default correlationId has auto-increment suffix");
+    std::string secondCreateCorr;
+    for (std::size_t i = 1; i < allLogs.size(); ++i) {
+        if (allLogs[i].correlationId().find("CREATE_BOOKING_SHIPMENT-") == 0) {
+            secondCreateCorr = allLogs[i].correlationId();
+            break;
+        }
+    }
+    check(!secondCreateCorr.empty() && secondCreateCorr != allLogs[0].correlationId(),
+          "P2-5: two default CREATE_BOOKING_SHIPMENT correlationIds must be distinct");
 
     const Shipment* s1 = repo.findShipmentById("BKG-0001");
     check(s1 != nullptr && s1->getStatus() == ShipmentStatus::Completed &&
@@ -388,11 +438,12 @@ void testValidFlows() {
     check(undoService.pendingCount(Role::NVDH) == 4,
           "valid: UndoService recorded 2 assign + 2 surcharge commands");
 
-    // NVCT chỉ đọc: tra cứu (6), liệt kê Booking (7), liệt kê Shipment (8).
+    // NVCT chỉ đọc: tra cứu (6), liệt kê Booking (7), liệt kê Shipment (8), liệt kê Container (9).
     std::istringstream nvctIn(
         "6\nBKG-0001\n\n"
         "7\n\n"
         "8\n\n"
+        "9\n\n"
         "0\n");
     std::ostringstream nvctOut;
     menu.run("NVCT", nvctIn, nvctOut);
@@ -400,10 +451,12 @@ void testValidFlows() {
     const std::string nvctText = nvctOut.str();
     check(contains(nvctText, "Danh sach Booking (2 ban ghi)"), "valid: NVCT lists 2 bookings");
     check(contains(nvctText, "Danh sach Shipment (2 ban ghi)"), "valid: NVCT lists 2 shipments");
+    check(contains(nvctText, "Danh sach Container (1 ban ghi)"), "valid: NVCT lists 1 container (Output-2)");
+    check(contains(nvctText, "[Container] ID=CONT-01 | Status=Available"), "valid: CONT-01 displayed");
     check(contains(nvctText, "[Shipment] ID=BKG-0001"), "valid: NVCT finds BKG-0001");
 }
 
-// Nhóm 2: Kịch bản biên (danh sách rỗng, nhập liệu sai định dạng, CRLF, EOF giữa chừng)
+// Nhóm 2: Kịch bản biên (danh sách rỗng, dữ liệu thô chuyển xuống Domain Core ghi AuditLog, CRLF, EOF giữa chừng)
 void testBoundaryCases() {
     MenuBookingRepo repo;
     seedCatalog(repo);
@@ -418,17 +471,14 @@ void testBoundaryCases() {
         "7\r\n\r\n"
         "8\r\n\r\n"
         "6\r\nBKG-404\r\n\r\n"
-        "1\r\nKH-01\r\nLINE-1\r\nROUTE-1\r\n2026-02-30 10:00:00\r\n"
-        "1\r\nKH-01\r\nLINE-1\r\nROUTE-1\r\n2026-12-25 10:00:00\r\n0\r\n"
+        "1\r\nKH-01\r\nLINE-1\r\nROUTE-1\r\n2026-02-30 10:00:00\r\n1\r\nHang\r\n1000\r\nCORR-BAD-DATE\r\n"
+        "1\r\nKH-01\r\nLINE-1\r\nROUTE-1\r\n2026-12-25 10:00:00\r\n0\r\nCORR-ZERO-ITEMS\r\n"
         "1\r\nKH-01\r\nLINE-1\r\nROUTE-1\r\n2026-12-25 10:00:00\r\n999999999999999\r\n"
-        "1\r\nKH-01\r\nLINE-1\r\nROUTE-1\r\n2026-12-25 10:00:00\r\n1\r\nHang\r\n12abc\r\n"
-        "1\r\nKH-01\r\nLINE-1\r\nROUTE-1\r\n2026-12-25 10:00:00\r\n1\r\nHang\r\n9223372036854775808\r\n"
-        "1\r\nKH-01\r\nLINE-1\r\nROUTE-1\r\n2026-12-25 10:00:00\r\n1\r\nHang\r\n0\r\n"
-        "3\r\nBKG-0001\r\n99\r\n"
-        "4\r\nBKG-0001\r\n-500\r\n"
-        "4\r\nBKG-0001\r\n9223372036854775808\r\n"
-        "5\r\nBKG-0001\r\nTHC\r\n-100\r\n"
-        "5\r\nBKG-0001\r\nTHC\r\n9223372036854775808\r\n"
+        "1\r\nKH-01\r\nLINE-1\r\nROUTE-1\r\n2026-12-25 10:00:00\r\n1\r\nHang\r\n12abc\r\nCORR-BAD-AMT1\r\n"
+        "1\r\nKH-01\r\nLINE-1\r\nROUTE-1\r\n2026-12-25 10:00:00\r\n1\r\nHang\r\n9223372036854775808\r\nCORR-BAD-AMT2\r\n"
+        "1\r\nKH-01\r\nLINE-1\r\nROUTE-1\r\n2026-12-25 10:00:00\r\n1\r\nHang\r\n0\r\nCORR-ZERO-AMT\r\n"
+        "1\r\nKH-01\r\nLINE-1\r\nROUTE-1\r\n2026-12-25 10:00:00\r\n1\r\nHang\r\n-500\r\nCORR-NEG-AMT\r\n"
+        "3\r\nBKG-0001\r\n99\r\nCORR-BAD-STAT\r\n"
         "88\r\n"
         "0\r\n");
     std::ostringstream out;
@@ -438,29 +488,31 @@ void testBoundaryCases() {
     check(contains(text, "Khong co Booking nao."), "boundary: empty bookings list message");
     check(contains(text, "Khong co Shipment nao."), "boundary: empty shipments list message");
     check(contains(text, "BI TU CHOI [BookingOrShipmentNotFound]"), "boundary: not found lookup");
-    check(contains(text, "Loi nhap lieu thoi diem cat mang:"), "boundary: invalid DateTime caught");
-    check(contains(text, "So luong dong hang hoa phai la so nguyen >= 1"),
-          "boundary: zero cargo count rejected");
+    check(contains(text, "BI TU CHOI [InvalidInput]"),
+          "P1-2: invalid cutOff, cargo items, and status rejected by Domain Core");
     check(contains(text, "So luong dong hang hoa vuot qua gioi han cho phep"),
           "boundary: huge itemCount 999999999999999 rejected safely without bad_alloc");
-    check(contains(text, "Gia tri hang hoa phai la so nguyen hop le"),
-          "boundary: non-digit & int64-overflow cargo amount rejected");
-    check(contains(text, "Loi nhap lieu hang hoa:"), "boundary: zero CargoItem amount caught");
-    check(contains(text, "Trang thai dich khong hop le"), "boundary: invalid target status rejected");
-    check(contains(text, "Loi nhap lieu phi huy:"), "boundary: negative Money fee caught");
-    check(contains(text, "Phi huy phai la so nguyen hop le"),
-          "boundary: int64-overflow cancellation fee rejected");
-    check(contains(text, "Loi nhap lieu so tien phu phi:"), "boundary: negative surcharge Money caught");
-    check(contains(text, "So tien phu phi phai la so nguyen hop le"),
-          "boundary: int64-overflow surcharge amount rejected");
     check(contains(text, "Lua chon khong hop le."), "boundary: invalid menu choice handled");
+
+    // P1-2 / C-43: các lỗi nhập liệu nghiệp vụ (cutOff sai, 0 dòng hàng, giá 0/-500/không hợp lệ, trạng thái 99) đều có AuditLog!
+    check(auditLog.findByCorrelationId("CORR-BAD-DATE").size() == 1,
+          "P1-2/EC-1: invalid cutOff recorded in AuditLog");
+    check(auditLog.findByCorrelationId("CORR-ZERO-ITEMS").size() == 1,
+          "P1-2/EC-1: zero cargo items recorded in AuditLog");
+    check(auditLog.findByCorrelationId("CORR-BAD-AMT1").size() == 1 &&
+              auditLog.findByCorrelationId("CORR-BAD-AMT2").size() == 1 &&
+              auditLog.findByCorrelationId("CORR-ZERO-AMT").size() == 1 &&
+              auditLog.findByCorrelationId("CORR-NEG-AMT").size() == 1,
+          "P1-2/EC-8: invalid/zero/negative cargo amounts recorded in AuditLog");
+    check(auditLog.findByCorrelationId("CORR-BAD-STAT").size() == 1,
+          "P1-2/EC-2: invalid target status '99' recorded in AuditLog");
 
     // Tiếng Việt UTF-8 kèm CRLF ở tên hàng hóa và mô tả phụ phí; đồng thời kiểm chứng P3-03 trim choice & correlationId.
     {
         std::istringstream utf8CrlfIn(
             "  1 \r\nKH-01\r\nLINE-1\r\nROUTE-1\r\n2026-12-25 10:00:00\r\n1\r\n"
             "Gạo ST25 xuất khẩu\r\n250000\r\n  CORR-UTF8-1  \r\n"
-            "\t5\t\r\nBKG-0001\r\nTHC\r\n120000\r\nPhí xếp dỡ cảng Cát Lái\r\n CORR-UTF8-2 \r\n"
+            "\t5\t\r\nBKG-0001\r\nTHC\r\nPhí xếp dỡ cảng Cát Lái\r\n CORR-UTF8-2 \r\n"
             "  0  \r\n");
         std::ostringstream utf8CrlfOut;
         menu.run("NVDH", utf8CrlfIn, utf8CrlfOut);
@@ -470,9 +522,10 @@ void testBoundaryCases() {
                   bUtf8->getCargoItems()[0].getProductName() == "Gạo ST25 xuất khẩu",
               "boundary: UTF-8 Vietnamese cargo name preserved with CRLF and trimmed choice");
         check(sUtf8 != nullptr && sUtf8->getSurcharges().size() == 1 &&
+                  sUtf8->getSurcharges()[0].getAmount() == Money(300000) &&
                   sUtf8->getSurcharges()[0].getDescription() ==
                       std::optional<std::string>("Phí xếp dỡ cảng Cát Lái"),
-              "boundary: UTF-8 Vietnamese surcharge description preserved with CRLF");
+              "boundary: UTF-8 Vietnamese surcharge description preserved with auto-resolved Tariff amount");
         check(auditLog.findByCorrelationId("CORR-UTF8-1").size() == 1 &&
                   auditLog.findByCorrelationId("CORR-UTF8-2").size() == 1,
               "P3-03: trimmed choice and correlationId recorded cleanly in AuditLog");
@@ -513,7 +566,7 @@ void testBoundaryCases() {
               "boundary: EOF mid-cancel cancels safely");
     }
     {
-        std::istringstream eofSur("5\nBKG-0001\nTHC\n10000\n");
+        std::istringstream eofSur("5\nBKG-0001\nTHC\n");
         std::ostringstream eofSurOut;
         menu.run("NVDH", eofSur, eofSurOut);
         check(contains(eofSurOut.str(), "Da huy thao tac"),
@@ -521,7 +574,7 @@ void testBoundaryCases() {
     }
 }
 
-// Nhóm 3: Cố tình vi phạm (phân quyền NVCT/ADMIN/"" bảo toàn rawRoleCode, SSOT phụ phí, chuyển trạng thái sai, phí hủy 0)
+// Nhóm 3: Cố tình vi phạm (phân quyền NVCT/ADMIN/"" bảo toàn rawRoleCode, SSOT phụ phí, thiếu Tariff, hết Container)
 void testViolationCases() {
     MenuBookingRepo repo;
     seedCatalog(repo);
@@ -541,16 +594,22 @@ void testViolationCases() {
     check(created.succeeded() && created.bookingId() == std::optional<std::string>("BKG-0001"),
           "violation setup: seeded BKG-0001");
 
-    // NVCT thử ghi nhận phụ phí sai mã "Other" -> Service phải kiểm tra quyền NVDH trước -> Unauthorized + AuditLog!
+    // P1-2 / EC-16: NVCT gửi dữ liệu sai ở tạo Booking (cutOff sai), chuyển trạng thái ("99"), phụ phí ("Other")
+    // -> Domain Core kiểm tra quyền NVDH TRƯỚC -> Unauthorized + AuditLog!
     {
-        std::istringstream in("5\nBKG-0001\nOther\n100000\n\nCORR-NVCT-SUR\n0\n");
+        std::istringstream in(
+            "1\nKH-01\nLINE-1\nROUTE-1\nbad-date\n0\nCORR-NVCT-CREATE-RAW\n"
+            "3\nBKG-0001\n99\nCORR-NVCT-ADV-RAW\n"
+            "5\nBKG-0001\nOther\n\nCORR-NVCT-SUR\n"
+            "0\n");
         std::ostringstream out;
         menu.run("NVCT", in, out);
         check(contains(out.str(), "BI TU CHOI [Unauthorized]"),
-              "violation: NVCT surcharge rejected as Unauthorized before SSOT check");
-        const auto entries = auditLog.findByCorrelationId("CORR-NVCT-SUR");
-        check(entries.size() == 1 && !entries[0].succeeded() && entries[0].roleCode() == "NVCT",
-              "violation: NVCT surcharge rejection logged in AuditLog");
+              "violation: NVCT raw inputs rejected as Unauthorized before input parsing");
+        check(auditLog.findByCorrelationId("CORR-NVCT-CREATE-RAW").size() == 1 &&
+                  auditLog.findByCorrelationId("CORR-NVCT-ADV-RAW").size() == 1 &&
+                  auditLog.findByCorrelationId("CORR-NVCT-SUR").size() == 1,
+              "violation: all 3 NVCT denials logged in AuditLog");
     }
 
     // Vai trò sai "ADMIN" và rỗng "" truyền nguyên vào Service và bảo toàn rawRoleCode (C-44).
@@ -564,34 +623,57 @@ void testViolationCases() {
               "violation: rawRoleCode ADMIN preserved in AuditLog");
     }
     {
-        std::istringstream in("7\nCORR-EMPTY-LIST\n0\n");
+        std::istringstream in("9\nCORR-EMPTY-LIST-CONT\n0\n");
         std::ostringstream out;
         menu.run("", in, out);
-        check(contains(out.str(), "BI TU CHOI [Unauthorized]"), "violation: empty role list rejected");
-        const auto entries = auditLog.findByCorrelationId("CORR-EMPTY-LIST");
+        check(contains(out.str(), "BI TU CHOI [Unauthorized]"),
+              "violation: empty role listContainers rejected");
+        const auto entries = auditLog.findByCorrelationId("CORR-EMPTY-LIST-CONT");
         check(entries.size() == 1 && entries[0].roleCode().empty(),
               "violation: empty rawRoleCode preserved in AuditLog");
     }
 
-    // NVDH gửi mã phụ phí ngoài SSOT ("Other", "thc"), nhảy bước sang Completed, phí hủy 0, correlationId trắng.
+    // Kiểm tra hiển thị NoAvailableContainer (EC-7) và TariffNotFound qua BookingMenu.
+    {
+        repo.saveContainer(Container("CONT-01", ContainerStatus::OutOfService));
+        repo.clearTariffs();
+        std::istringstream in(
+            "2\nBKG-0001\nCONT-01\nCORR-NO-CONT\n"
+            "4\nBKG-0001\nCORR-NO-TARIFF-CANCEL\n"
+            "5\nBKG-0001\nTHC\n\nCORR-NO-TARIFF-SUR\n"
+            "0\n");
+        std::ostringstream out;
+        menu.run("NVDH", in, out);
+        const std::string text = out.str();
+        check(contains(text, "BI TU CHOI [NoAvailableContainer]"),
+              "violation: EC-7 NoAvailableContainer displayed cleanly");
+        check(contains(text, "BI TU CHOI [TariffNotFound]"),
+              "violation: TariffNotFound displayed cleanly for cancel & surcharge");
+        check(auditLog.findByCorrelationId("CORR-NO-CONT").size() == 1 &&
+                  auditLog.findByCorrelationId("CORR-NO-TARIFF-CANCEL").size() == 1 &&
+                  auditLog.findByCorrelationId("CORR-NO-TARIFF-SUR").size() == 1,
+              "violation: NoAvailableContainer & TariffNotFound recorded in AuditLog");
+        seedCatalog(repo);
+    }
+
+    // NVDH gửi mã phụ phí ngoài SSOT ("Other"), nhảy bước sang Completed, correlationId trắng.
     {
         std::istringstream in(
-            "5\nBKG-0001\nOther\n100000\n\nCORR-BAD-SSOT\n"
+            "5\nBKG-0001\nOther\n\nCORR-BAD-SSOT\n"
             "3\nBKG-0001\nCompleted\nCORR-SKIP-STEP\n"
             "3\nBKG-0001\nCancelled\nCORR-ADV-CANCEL\n"
-            "4\nBKG-0001\n0\nCORR-ZERO-FEE\n"
             "6\nBKG-0001\n   \n"
             "1\nKH-01\nLINE-1\nROUTE-1\n2026-12-25\n1\nHang\n1000\n   \t \n"
             "2\nBKG-0001\nCONT-01\n   \n"
             "3\nBKG-0001\n1\n   \n"
-            "4\nBKG-0001\n10000\n   \n"
-            "5\nBKG-0001\nTHC\n10000\n\n   \n"
+            "4\nBKG-0001\n   \n"
+            "5\nBKG-0001\nTHC\n\n   \n"
             "0\n");
         std::ostringstream out;
         menu.run("NVDH", in, out);
         const std::string text = out.str();
         check(contains(text, "BI TU CHOI [InvalidInput]"),
-              "violation: SSOT invalid surcharge & zero fee rejected");
+              "violation: SSOT invalid surcharge rejected");
         check(contains(text, "BI TU CHOI [InvalidStateTransition]"),
               "violation: invalid state transition rejected");
         check(contains(text, "Loi tra cuu Booking & Shipment:"),
@@ -608,8 +690,6 @@ void testViolationCases() {
               "violation: blank correlationId caught safely on surcharge");
         check(auditLog.findByCorrelationId("CORR-BAD-SSOT").size() == 1,
               "violation: bad SSOT surcharge logged in AuditLog");
-        check(auditLog.findByCorrelationId("CORR-ZERO-FEE").size() == 1,
-              "violation: zero cancellation fee logged in AuditLog");
     }
 }
 

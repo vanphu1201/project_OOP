@@ -326,10 +326,20 @@ void testUnauthorizedAndAuditLog() {
         check(entry.correlationId() == corrId, "Unauthorized audit records correlationId");
         check(entry.timestamp() == clock.now(), "Unauthorized audit uses IClock timestamp");
         check(entry.affectedObjects().size() == 1 &&
+                  !entry.affectedObjects()[0].beforeValue().empty() &&
                   entry.affectedObjects()[0].beforeValue() ==
                       entry.affectedObjects()[0].afterValue(),
-              "Unauthorized audit records unchanged before/after snapshot");
+              "C-46: Unauthorized audit on existing customer records non-empty before == after snapshot");
     }
+
+    // Khách hàng không tồn tại -> before == after rỗng theo C-46.
+    CustomerOperationQueryResult unauthMissing =
+        service.queryByCustomerId("GUEST", "CUST-404", std::nullopt, "CORR-UNAUTH-MISSING");
+    check(unauthMissing.getStatus() == CustomerOperationQueryStatus::Unauthorized &&
+              logger.readAll().back().affectedObjects().size() == 1 &&
+              logger.readAll().back().affectedObjects()[0].beforeValue().empty() &&
+              logger.readAll().back().affectedObjects()[0].afterValue().empty(),
+          "C-46: Unauthorized audit on nonexistent customer records empty before/after");
 
     // Ưu tiên kiểm tra vai trò TRƯỚC kiểm tra bộ lọc (sai cả vai trò lẫn bộ lọc -> Unauthorized).
     CustomerOperationQueryResult roleFirst = service.queryByCustomerId(
@@ -347,6 +357,7 @@ void testUnauthorizedAndAuditLog() {
 
 void testInvalidFilterStatusAndAuditLog() {
     LocalQueryRepo repo;
+    repo.saveCustomer(Customer("CUST-001", "Nguyen Van A", "0912345678"));
     const IDataRepository& readOnlyRepo = repo;
     FakeClock clock(DateTime(2026, 12, 20, 11, 10, 0));
     FakeAuditLogger logger;
@@ -359,8 +370,9 @@ void testInvalidFilterStatusAndAuditLog() {
     check(enumFailNvdh.getStatus() == CustomerOperationQueryStatus::InvalidFilterStatus,
           "out-of-range enum filter returns InvalidFilterStatus before customer lookup");
     check(logger.entryCount() == 1 && logger.readAll().back().roleCode() == "NVDH" &&
-              logger.readAll().back().actionKind() == AuditActionKind::Reject,
-          "invalid enum filter logged to AuditLog with NVDH");
+              logger.readAll().back().actionKind() == AuditActionKind::Reject &&
+              logger.readAll().back().affectedObjects()[0].beforeValue().empty(),
+          "invalid enum filter logged to AuditLog with NVDH and empty snapshot for nonexistent customer");
 
     CustomerOperationQueryResult enumFailNvct =
         service.queryByCustomerId("NVCT", "CUST-NONEXISTENT", outOfRange, "CORR-FILTER-2");
@@ -369,7 +381,7 @@ void testInvalidFilterStatusAndAuditLog() {
     check(logger.readAll().back().roleCode() == "NVCT",
           "invalid enum filter logged to AuditLog with NVCT");
 
-    // EC1-13: kiểm tra chuỗi bộ lọc sai.
+    // EC1-13: kiểm tra chuỗi bộ lọc sai trên KH tồn tại -> ghi snapshot before == after theo C-46.
     const std::vector<std::string> invalidFilters = {
         "", "   ", "BookingIssued", "InTransit", "inprogress", "Completed ", "Unknown"};
     for (std::size_t i = 0; i < invalidFilters.size(); ++i) {
@@ -380,9 +392,14 @@ void testInvalidFilterStatusAndAuditLog() {
               "invalid string filter returns InvalidFilterStatus (EC1-13)");
         check(!res.getCustomerProfile().has_value() && res.getOperations().empty(),
               "InvalidFilterStatus has no profile and empty operations");
-        check(logger.readAll().back().correlationId() == corrId &&
-                  !logger.readAll().back().succeeded(),
-              "invalid string filter logged to AuditLog");
+        const AuditLogEntry entry = logger.readAll().back();
+        check(entry.correlationId() == corrId &&
+                  !entry.succeeded() &&
+                  entry.affectedObjects().size() == 1 &&
+                  !entry.affectedObjects()[0].beforeValue().empty() &&
+                  entry.affectedObjects()[0].beforeValue() ==
+                      entry.affectedObjects()[0].afterValue(),
+              "C-46: invalid string filter logged to AuditLog with before == after snapshot");
     }
 
     checkThrows<std::invalid_argument>(
@@ -593,7 +610,9 @@ void testDataInconsistencyScenariosEc15Ec16() {
         repo.saveCustomerOperation(op);
 
         CustomerOperationQueryService service(repo, auditLog);
-        CustomerOperationQueryResult res = service.queryByCustomerId("NVDH", "CUST-001");
+        const std::size_t logsBefore = logger.entryCount();
+        CustomerOperationQueryResult res =
+            service.queryByCustomerId("NVDH", "CUST-001", std::nullopt, "CORR-DI-1");
         check(res.getStatus() == CustomerOperationQueryStatus::DataInconsistency,
               "EC1-16 missing DebitNote returns DataInconsistency");
         check(!res.getCustomerProfile().has_value() && res.getOperations().empty(),
@@ -601,6 +620,14 @@ void testDataInconsistencyScenariosEc15Ec16() {
         check(repo.findCustomerOperationById("BK-EC16")->getIssuedDebitNoteId() ==
                   std::optional<std::string>("DN-MISSING-404"),
               "EC1-16 query does NOT erase issuedDebitNoteId from repository");
+        check(logger.entryCount() == logsBefore + 1 &&
+                  !logger.readAll().back().succeeded() &&
+                  logger.readAll().back().correlationId() == "CORR-DI-1" &&
+                  logger.readAll().back().affectedObjects().size() == 1 &&
+                  !logger.readAll().back().affectedObjects()[0].beforeValue().empty() &&
+                  logger.readAll().back().affectedObjects()[0].beforeValue() ==
+                      logger.readAll().back().affectedObjects()[0].afterValue(),
+              "Q3/C1-26: DataInconsistency records AuditLog failure with before == after snapshot");
     }
 
     // Case 2 (C1-16): CustomerOperation trỏ tới DebitNote đang là Draft -> DataInconsistency.
@@ -732,6 +759,10 @@ void testDataInconsistencyScenariosEc15Ec16() {
                   CustomerOperationQueryStatus::DataInconsistency,
               "InProgress CustomerOperation vs Cancelled Shipment returns DataInconsistency");
     }
+
+    // Tổng 10 nhánh kiểm tra DataInconsistency ở trên đều phải ghi nhận 10 bản ghi AuditLog (Q3, C1-26).
+    check(logger.entryCount() == 10,
+          "Q3/C1-26: all 10 DataInconsistency checks must append failure entries to AuditLog");
 }
 
 class ThrowingQueryAuditLogger final : public IAuditLogger {
@@ -774,6 +805,17 @@ void testThrowingAuditLoggerAndOpt03QueryBehavior() {
                   badFilterEnum.getMessage().has_value() &&
                   badFilterEnum.getMessage()->find("audit logging failed - EC-17") != std::string::npos,
               "DRY-03/P2-NEW-03: InvalidFilterStatus (enum) catches throwing AuditLogger cleanly");
+
+        // Q3: DataInconsistency khi AuditLogger ném ngoại lệ cũng phải bắt an toàn và gắn dấu hiệu EC-17.
+        repo.saveCustomerOperation(CustomerOperation("CUST-001", "BK-ORPHAN-THROW"));
+        const CustomerOperationQueryResult dataInconsistencyThrow =
+            service.queryByCustomerId("NVDH", "CUST-001", std::nullopt, "CORR-Q-THROW-DI");
+        check(dataInconsistencyThrow.getStatus() ==
+                      CustomerOperationQueryStatus::DataInconsistency &&
+                  dataInconsistencyThrow.getMessage().has_value() &&
+                  dataInconsistencyThrow.getMessage()->find("audit logging failed - EC-17") !=
+                      std::string::npos,
+              "Q3/EC-17: DataInconsistency catches throwing AuditLogger cleanly");
     }
 
     // 2. OPT-03: Khách hàng chưa có nghiệp vụ thoát sớm không quét getAllDebitNotes();
