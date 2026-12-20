@@ -19,6 +19,10 @@ else()
     )
 endif()
 
+if(TARGET logistics_domain_customer)
+    target_link_libraries(logistics_domain_documents PUBLIC logistics_domain_customer)
+endif()
+
 if(MSVC)
     target_compile_options(logistics_domain_documents PRIVATE /W4 /utf-8)
 else()
