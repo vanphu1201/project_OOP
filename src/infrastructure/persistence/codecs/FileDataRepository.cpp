@@ -33,11 +33,13 @@ template <typename T>
 void restoreValues(
     std::unordered_map<std::string, std::unique_ptr<T>>& target,
     const std::unordered_map<std::string, T>& snapshot) {
-    target.clear();
-    target.reserve(snapshot.size());
+    std::unordered_map<std::string, std::unique_ptr<T>> temp;
+    temp.reserve(snapshot.size());
     for (const auto& [id, value] : snapshot) {
-        target.emplace(id, std::make_unique<T>(value));
+        temp.emplace(id, std::make_unique<T>(value));
     }
+    // Chỉ hoán đổi sau khi toàn bộ bản sao đã cấp phát thành công
+    target.swap(temp);
 }
 
 template <typename T>
@@ -73,10 +75,26 @@ std::string makeTariffKey(const Tariff& tariff) {
 
 } // namespace
 
+struct FileDataRepository::Snapshot {
+    std::unordered_map<std::string, Customer> customers;
+    std::unordered_map<std::string, Booking> bookings;
+    std::unordered_map<std::string, Shipment> shipments;
+    std::unordered_map<std::string, CustomerOperation> customerOperations;
+    std::unordered_map<std::string, Container> containers;
+    std::unordered_map<std::string, ShippingLine> shippingLines;
+    std::unordered_map<std::string, ShippingRoute> shippingRoutes;
+    std::unordered_map<std::string, Tariff> tariffs;
+
+    std::unordered_set<std::string> addedDebitNoteIds;
+    std::unordered_map<std::string, std::unique_ptr<DebitNote>> removedDraftDebitNotes;
+};
+
 FileDataRepository::FileDataRepository(std::filesystem::path dataDirectory)
     : dataDirectory_(std::move(dataDirectory)) {
     std::filesystem::create_directories(dataDirectory_);
 }
+
+FileDataRepository::~FileDataRepository() = default;
 
 const std::filesystem::path& FileDataRepository::getDataDirectory() const noexcept {
     return dataDirectory_;
@@ -93,11 +111,11 @@ void FileDataRepository::persistAll() const {
     // Điểm nối codec: ghi tạm (temp file) rồi đổi tên nguyên tử sang file chính khi commit().
 }
 
-//  1. Quản lý giao dịch 
+// 1. Quản lý giao dịch
 
 void FileDataRepository::beginTransaction() {
     if (inTransaction_) {
-        throw std::logic_error("Transaction is already active");
+        throw std::logic_error("Giao dich dang hoat dong, khong the mo chong");
     }
 
     auto snap = std::make_unique<Snapshot>();
@@ -116,7 +134,7 @@ void FileDataRepository::beginTransaction() {
 
 void FileDataRepository::commit() {
     if (!inTransaction_) {
-        throw std::logic_error("No active transaction to commit");
+        throw std::logic_error("Khong co giao dich nao dang hoat dong de xac nhan (commit)");
     }
     // Ghi xuống đĩa trước; nếu persistAll() ném lỗi, inTransaction_ vẫn là true để TransactionScope rollback()
     persistAll();
@@ -125,7 +143,7 @@ void FileDataRepository::commit() {
 
 void FileDataRepository::rollback() {
     if (!inTransaction_ || !snapshot_) {
-        throw std::logic_error("No active transaction to rollback");
+        throw std::logic_error("Khong co giao dich nao dang hoat dong de hoan tac (rollback)");
     }
 
     restoreValues(customers_, snapshot_->customers);
@@ -156,7 +174,7 @@ void FileDataRepository::clearTransactionState() noexcept {
     inTransaction_ = false;
 }
 
-//  2. Các Entity nghiệp vụ cấp gốc 
+// 2. Các Entity nghiệp vụ cấp gốc
 
 Customer* FileDataRepository::findCustomerById(const std::string& id) {
     return findPtr(customers_, id);
@@ -253,11 +271,11 @@ std::vector<const DebitNote*> FileDataRepository::getAllDebitNotes() const {
 }
 void FileDataRepository::addDebitNote(std::unique_ptr<DebitNote> debitNote) {
     if (!debitNote) {
-        throw std::invalid_argument("DebitNote pointer must not be null");
+        throw std::invalid_argument("Con tro DebitNote khong duoc rong (null)");
     }
     const std::string id = debitNote->debitNoteId();
     if (debitNotes_.find(id) != debitNotes_.end()) {
-        throw std::invalid_argument("DebitNote already exists with id: " + id);
+        throw std::invalid_argument("DebitNote da ton tai voi ma: " + id);
     }
     debitNotes_.emplace(id, std::move(debitNote));
     if (inTransaction_ && snapshot_) {
@@ -270,7 +288,7 @@ bool FileDataRepository::removeDraftDebitNote(const std::string& debitNoteId) {
         return false;
     }
     if (!it->second->isDraft()) {
-        throw std::logic_error("Only draft DebitNote can be removed: " + debitNoteId);
+        throw std::logic_error("Chi duoc xoa DebitNote o trang thai nhap: " + debitNoteId);
     }
     if (inTransaction_ && snapshot_) {
         if (snapshot_->addedDebitNoteIds.erase(debitNoteId) == 0) {
@@ -281,7 +299,7 @@ bool FileDataRepository::removeDraftDebitNote(const std::string& debitNoteId) {
     return true;
 }
 
-//  3. Danh mục vận tải và biểu phí
+// 3. Danh mục vận tải và biểu phí
 
 ShippingLine* FileDataRepository::findShippingLineById(const std::string& id) {
     return findPtr(shippingLines_, id);
