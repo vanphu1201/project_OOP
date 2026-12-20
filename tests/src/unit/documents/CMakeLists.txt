@@ -153,3 +153,50 @@ else()
     endif()
 endif()
 add_test(NAME documents_menu_test COMMAND documents_menu_test)
+
+# Test Codec lưu/đọc DebitNote (DebitNoteCodec)
+add_executable(debit_note_codec_test
+    DebitNoteCodecTest.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/infrastructure/persistence/codecs/DebitNoteCodec.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/documents/AdjustmentNote.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/documents/DebitNote.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/fees/Money.cpp
+)
+target_include_directories(debit_note_codec_test PRIVATE
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../include
+    ${CMAKE_CURRENT_LIST_DIR}/../../../include
+)
+target_compile_features(debit_note_codec_test PRIVATE cxx_std_17)
+if(MSVC)
+    target_compile_options(debit_note_codec_test PRIVATE /W4 /utf-8)
+else()
+    target_compile_options(debit_note_codec_test PRIVATE -Wall -Wextra)
+    if(ENABLE_SANITIZERS)
+        target_compile_options(debit_note_codec_test PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(debit_note_codec_test PRIVATE -fsanitize=address,undefined)
+    endif()
+endif()
+add_test(NAME debit_note_codec_test COMMAND debit_note_codec_test)
+
+# Test Lifetime Log bắt buộc cho DebitNote nháp / AdjustmentNote khi phát hành
+add_executable(debit_note_lifetime_test
+    DebitNoteLifetimeTest.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/documents/AdjustmentNote.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/documents/DebitNote.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/fees/Money.cpp
+)
+target_include_directories(debit_note_lifetime_test PRIVATE
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../include
+    ${CMAKE_CURRENT_LIST_DIR}/../../../include
+)
+target_compile_features(debit_note_lifetime_test PRIVATE cxx_std_17)
+if(MSVC)
+    target_compile_options(debit_note_lifetime_test PRIVATE /W4 /utf-8)
+else()
+    target_compile_options(debit_note_lifetime_test PRIVATE -Wall -Wextra)
+    if(ENABLE_SANITIZERS)
+        target_compile_options(debit_note_lifetime_test PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(debit_note_lifetime_test PRIVATE -fsanitize=address,undefined)
+    endif()
+endif()
+add_test(NAME debit_note_lifetime_test COMMAND debit_note_lifetime_test)
