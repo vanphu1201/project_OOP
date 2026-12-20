@@ -14,6 +14,8 @@
 
 namespace logistics {
 
+class CustomerOperationService;
+
 // Value Object: DebitNoteOperationResult
 // Đóng gói kết quả thực thi thao tác chứng từ DebitNote (thành công/từ chối và trạng thái ghi Audit).
 class DebitNoteOperationResult {
@@ -68,7 +70,8 @@ public:
                      UndoService& undoService,
                      const IFeeCalculator& freightCalculator,
                      const IFeeCalculator& demCalculator,
-                     const IFeeCalculator& detCalculator);
+                     const IFeeCalculator& detCalculator,
+                     CustomerOperationService* customerOperationService = nullptr);
 
     DebitNoteService(const DebitNoteService&) = delete;
     DebitNoteService& operator=(const DebitNoteService&) = delete;
@@ -108,6 +111,7 @@ private:
     const IFeeCalculator& freightCalculator_;
     const IFeeCalculator& demCalculator_;
     const IFeeCalculator& detCalculator_;
+    CustomerOperationService* customerOperationService_;
 };
 
 } // namespace logistics
