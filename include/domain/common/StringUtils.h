@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cctype>
 #include <cstddef>
 #include <optional>
 #include <stdexcept>
@@ -9,17 +8,21 @@
 
 namespace logistics::text {
 
+// Kiểm tra ký tự khoảng trắng ASCII chuẩn (độc lập locale, an toàn với chuỗi UTF-8).
+constexpr bool isAsciiWhitespace(char ch) noexcept {
+    return ch == ' ' || ch == '\t' || ch == '\n' ||
+           ch == '\r' || ch == '\f' || ch == '\v';
+}
+
 // Loại bỏ khoảng trắng ASCII ở đầu và cuối chuỗi.
 inline std::string trimAscii(std::string_view input) {
     std::size_t first = 0;
-    while (first < input.size() &&
-           std::isspace(static_cast<unsigned char>(input[first])) != 0) {
+    while (first < input.size() && isAsciiWhitespace(input[first])) {
         ++first;
     }
 
     std::size_t last = input.size();
-    while (last > first &&
-           std::isspace(static_cast<unsigned char>(input[last - 1])) != 0) {
+    while (last > first && isAsciiWhitespace(input[last - 1])) {
         --last;
     }
 
@@ -48,7 +51,7 @@ inline std::string requireNonBlank(std::string_view value, std::string_view fiel
 inline std::string requireIdentifier(std::string_view value, std::string_view fieldName) {
     std::string trimmed = requireNonBlank(value, fieldName);
     for (char ch : trimmed) {
-        if (std::isspace(static_cast<unsigned char>(ch)) != 0) {
+        if (isAsciiWhitespace(ch)) {
             throw std::invalid_argument(std::string(fieldName) + " must not contain internal whitespace.");
         }
     }
