@@ -9,6 +9,7 @@
 #include "domain/transport/Container.h"
 #include "domain/transport/ShippingLine.h"
 #include "domain/transport/ShippingRoute.h"
+#include "infrastructure/persistence/codecs/DebitNoteCodec.h"
 
 #include <stdexcept>
 
@@ -70,7 +71,8 @@ std::vector<const T*> collectAll(const std::unordered_map<std::string, std::uniq
 
 std::string makeTariffKey(const Tariff& tariff) {
     return tariff.getShippingLineId() + "|" + tariff.getRouteId() + "|" +
-           tariff.getEffectiveFrom().toString();
+           tariff.getEffectiveFrom().toString() + "|" +
+           tariff.getEffectiveTo().toString();
 }
 
 } // namespace
@@ -87,6 +89,8 @@ struct FakeDataRepository::Snapshot {
 
     std::unordered_set<std::string> addedDebitNoteIds;
     std::unordered_map<std::string, std::unique_ptr<DebitNote>> removedDraftDebitNotes;
+    // P0-04: chụp trạng thái các DebitNote nháp tồn tại trước transaction để hoàn tác sửa đổi in-place
+    std::unordered_map<std::string, std::string> existingDraftDebitNoteLines;
 };
 
 FakeDataRepository::FakeDataRepository() = default;
@@ -108,6 +112,13 @@ void FakeDataRepository::beginTransaction() {
     snap->shippingLines = cloneValues(shippingLines_);
     snap->shippingRoutes = cloneValues(shippingRoutes_);
     snap->tariffs = cloneValues(tariffs_);
+
+    // P0-04: chụp lại toàn bộ DebitNote nháp hiện có trước transaction
+    for (const auto& [id, ptr] : debitNotes_) {
+        if (ptr && ptr->isDraft()) {
+            snap->existingDraftDebitNoteLines.emplace(id, DebitNoteCodec::serializeLine(*ptr));
+        }
+    }
 
     snapshot_ = std::move(snap);
     inTransaction_ = true;
@@ -144,6 +155,10 @@ void FakeDataRepository::rollback() {
     // Khôi phục các DebitNote nháp đã bị xóa trong transaction
     for (auto& [id, note] : snapshot_->removedDraftDebitNotes) {
         debitNotes_[id] = std::move(note);
+    }
+    // P0-04: khôi phục nguyên trạng các DebitNote nháp bị sửa in-place
+    for (const auto& [id, serialized] : snapshot_->existingDraftDebitNoteLines) {
+        debitNotes_[id] = DebitNoteCodec::deserializeLine(serialized);
     }
 
     clearTransactionState();
