@@ -49,6 +49,15 @@
 
 namespace {
 
+std::string trimCopy(const std::string& s) {
+    const auto first = s.find_first_not_of(" \t\r\n");
+    if (first == std::string::npos) {
+        return {};
+    }
+    const auto last = s.find_last_not_of(" \t\r\n");
+    return s.substr(first, last - first + 1);
+}
+
 bool readLine(std::istream& input, std::string& out) {
     if (!std::getline(input, out)) {
         return false;
@@ -65,42 +74,60 @@ int main() {
     using namespace logistics;
 
     try {
-        std::cout << "=== HE THONG QUAN LY LOGISTICS FCL ===\n"
-                  << "Chon che do khoi dong:\n"
-                  << "1. Che do Thuc thi (SystemClock, data/runtime)\n"
-                  << "2. Che do Demo / Mo phong (SimulatedClock, data/demo)\n"
-                  << "0. Thoat\n"
-                  << "Chon: ";
-
-        std::string modeChoice;
-        if (!readLine(std::cin, modeChoice) || modeChoice == "0") {
-            return 0;
-        }
-
         std::filesystem::path dataDir;
         std::unique_ptr<IClock> ownedClock;
         SimulatedClock* simulatedClockPtr = nullptr;
 
-        if (modeChoice == "1") {
-            dataDir = "data/runtime";
-            ownedClock = std::make_unique<SystemClock>();
-        } else if (modeChoice == "2") {
-            dataDir = "data/demo";
-            const DateTime defaultStart(2026, 12, 20, 8, 0, 0);
-            std::cout << "Nhap moc thoi gian khoi dau (Enter de dung mac dinh "
-                      << defaultStart.toString() << "): ";
-            std::string rawStart;
-            if (!readLine(std::cin, rawStart)) {
+        while (true) {
+            std::cout << "=== HE THONG QUAN LY LOGISTICS FCL ===\n"
+                      << "Chon che do khoi dong:\n"
+                      << "1. Che do Thuc thi (SystemClock, data/runtime)\n"
+                      << "2. Che do Demo / Mo phong (SimulatedClock, data/demo)\n"
+                      << "0. Thoat\n"
+                      << "Chon: ";
+
+            std::string rawMode;
+            if (!readLine(std::cin, rawMode)) {
                 return 0;
             }
-            const DateTime initialTime =
-                rawStart.empty() ? defaultStart : DateTime::parse(rawStart);
-            auto simClock = std::make_unique<SimulatedClock>(initialTime);
-            simulatedClockPtr = simClock.get();
-            ownedClock = std::move(simClock);
-        } else {
-            std::cout << "Lua chon khong hop le.\n";
-            return 0;
+            const std::string modeChoice = trimCopy(rawMode);
+            if (modeChoice == "0") {
+                return 0;
+            }
+
+            if (modeChoice == "1") {
+                dataDir = "data/runtime";
+                ownedClock = std::make_unique<SystemClock>();
+                break;
+            }
+
+            if (modeChoice == "2") {
+                dataDir = "data/demo";
+                const DateTime defaultStart(2026, 12, 20, 8, 0, 0);
+                while (true) {
+                    std::cout << "Nhap moc thoi gian khoi dau (Enter de dung mac dinh "
+                              << defaultStart.toString() << "): ";
+                    std::string rawStart;
+                    if (!readLine(std::cin, rawStart)) {
+                        return 0;
+                    }
+                    const std::string trimmedStart = trimCopy(rawStart);
+                    try {
+                        const DateTime initialTime =
+                            trimmedStart.empty() ? defaultStart : DateTime::parse(trimmedStart);
+                        auto simClock = std::make_unique<SimulatedClock>(initialTime);
+                        simulatedClockPtr = simClock.get();
+                        ownedClock = std::move(simClock);
+                        break;
+                    } catch (const std::exception& ex) {
+                        std::cout << "Dinh dang thoi gian khong hop le (" << ex.what()
+                                  << "). Vui long thu lai.\n";
+                    }
+                }
+                break;
+            }
+
+            std::cout << "Lua chon khong hop le. Vui long nhap 0, 1 hoac 2.\n\n";
         }
 
         std::filesystem::create_directories(dataDir);
@@ -108,7 +135,12 @@ int main() {
 
         // 1. Tầng Infrastructure
         FileDataRepository repository(dataDir);
-        repository.loadAll();
+        try {
+            repository.loadAll();
+        } catch (const std::exception& ex) {
+            std::cerr << "Canh bao khi nap du lieu tu " << dataDir.string() << ": "
+                      << ex.what() << '\n';
+        }
         FileAuditLogger auditLogger(auditFilePath.string());
         CSVReader csvReader;
 
@@ -127,7 +159,7 @@ int main() {
             &customerOperationService,
             &undoService);
 
-       ContainerService containerService(repository, &auditLog);
+        ContainerService containerService(repository, &auditLog);
         ShipmentScheduleMonitor scheduleMonitor;
 
         FreightFeeCalculator freightCalculator;
@@ -180,11 +212,16 @@ int main() {
                       << "6. Nhap du lieu CSV (ImportMenu)\n"
                       << "7. Hoan tac, Nhat ky & Dong ho (UndoAuditMenu)\n"
                       << "8. Doi vai tro hien tai (NVDH / NVCT / ma tuy y)\n"
+                      << "9. Luu du lieu ngay (persistAll)\n"
                       << "0. Luu du lieu & Thoat\n"
                       << "Chon: ";
 
-            std::string choice;
-            if (!readLine(std::cin, choice) || choice == "0") {
+            std::string rawChoice;
+            if (!readLine(std::cin, rawChoice)) {
+                break;
+            }
+            const std::string choice = trimCopy(rawChoice);
+            if (choice == "0") {
                 break;
             }
 
@@ -206,9 +243,14 @@ int main() {
                     undoAuditMenu.run(rawRoleCode, std::cin, std::cout);
                 } else if (choice == "8") {
                     std::cout << "Nhap ma vai tro (NVDH / NVCT / hoac ma thu nghiem EC3): ";
-                    if (!readLine(std::cin, rawRoleCode)) {
+                    std::string nextRole;
+                    if (!readLine(std::cin, nextRole)) {
                         break;
                     }
+                    rawRoleCode = trimCopy(nextRole);
+                } else if (choice == "9") {
+                    repository.persistAll();
+                    std::cout << "Da luu du lieu thanh cong vao " << dataDir.string() << ".\n";
                 } else {
                     std::cout << "Lua chon khong hop le.\n";
                 }
@@ -217,8 +259,13 @@ int main() {
             }
         }
 
-        repository.persistAll();
-        std::cout << "Da dong bo du lieu va thoat an toan.\n";
+        try {
+            repository.persistAll();
+            std::cout << "Da dong bo du lieu va thoat an toan.\n";
+        } catch (const std::exception& ex) {
+            std::cerr << "Loi khi luu du lieu luc thoat: " << ex.what() << '\n';
+            return 1;
+        }
         return 0;
     } catch (const std::exception& ex) {
         std::cerr << "Loi khoi dong hoac van hanh: " << ex.what() << '\n';
