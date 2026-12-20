@@ -129,10 +129,13 @@ void testContainerAssignmentAndDetachment() {
               *shipment.getContainerId() == "MSKU1234567",
           "containerId assigned and trimmed");
 
-    // EC-6: từ chối gắn đè khi đã có container.
+    // EC-6: từ chối gắn đè khi đã có container (ưu tiên kiểm tra tiền điều kiện trạng thái trước định dạng ID).
     checkThrows<std::logic_error>(
         [&] { shipment.assignContainer("MSKU7654321"); },
         "overwrite container rejected");
+    checkThrows<std::logic_error>(
+        [&] { shipment.assignContainer(""); },
+        "overwrite container with blank id throws logic_error before input validation");
     check(*shipment.getContainerId() == "MSKU1234567", "original containerId preserved");
 
     // YC5: cho phép detach ở BookingIssued rồi gắn lại mã mới.
@@ -161,11 +164,14 @@ void testContainerAssignmentAndDetachment() {
         [&] { shipment.detachContainer(); },
         "detach rejected in ArrivedAtPort");
 
-    // Chuyển sang Completed: cấm assign, C-19 cho phép detach.
+    // Chuyển sang Completed: cấm assign (kiểm tra trạng thái trước tham số), C-19 cho phép detach.
     shipment.advanceStatus(ShipmentStatus::Completed, t3);
     checkThrows<std::logic_error>(
         [&] { shipment.assignContainer("MSKU0000000"); },
         "assign rejected in Completed");
+    checkThrows<std::logic_error>(
+        [&] { shipment.assignContainer(""); },
+        "assign with blank id in Completed throws logic_error before input validation");
     shipment.detachContainer();
     check(!shipment.getContainerId().has_value(), "detach allowed in Completed");
     check(shipment.getStatus() == ShipmentStatus::Completed, "Completed status preserved");
@@ -290,6 +296,7 @@ void testCancelBehavior() {
     const DateTime t1(2026, 12, 19, 10, 0, 0);
 
     // EC-5: hủy thành công khi chưa có container.
+    // Money(0) kiểm tra biên > Money(0) của Shipment::cancel; Money(-100) bị chặn từ constructor Money.
     Shipment withoutContainer = makeSampleShipment("SHP-CAN-1");
     checkThrows<std::invalid_argument>(
         [&] { withoutContainer.cancel(Money(0), t1); },
@@ -433,6 +440,193 @@ void testEntityEqualityAndCopyMoveIndependence() {
     check(moved.getStatus() == ShipmentStatus::BookingIssued, "moved status preserved");
 }
 
+void testRehydrateValidAndInvalidCases() {
+    const DateTime t0 = baseTime();
+    const DateTime beforeT0(2026, 12, 19, 7, 59, 59);
+    const DateTime t1(2026, 12, 19, 10, 0, 0);
+    const DateTime t2(2026, 12, 20, 10, 0, 0);
+    const DateTime t3(2026, 12, 21, 10, 0, 0);
+    const SurchargeRecord s0(SurchargeType::THC, Money(200000), t0, std::string("THC note"));
+    const SurchargeRecord s1(SurchargeType::SealFee, Money(50000), t1);
+
+    // 1. BookingIssued (có hoặc không có container).
+    {
+        Shipment s = Shipment::rehydrate(
+            "SHP-R1", "LINE-1", "ROUTE-1", std::nullopt,
+            ShipmentStatus::BookingIssued, t0,
+            std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+            {s0}, std::nullopt);
+        check(s.getStatus() == ShipmentStatus::BookingIssued, "rehydrate BookingIssued");
+        check(!s.getContainerId().has_value(), "rehydrate BookingIssued without container");
+        check(s.getSurcharges().size() == 1, "rehydrate BookingIssued surcharge preserved");
+    }
+
+    // 2. InTransit (bắt buộc có container & departedAt).
+    {
+        Shipment s = Shipment::rehydrate(
+            "SHP-R2", "LINE-1", "ROUTE-1", std::string("CONT-01"),
+            ShipmentStatus::InTransit, t0,
+            t1, std::nullopt, std::nullopt, std::nullopt,
+            {s0, s1}, std::nullopt);
+        check(s.getStatus() == ShipmentStatus::InTransit, "rehydrate InTransit");
+        check(s.getContainerId() == std::optional<std::string>("CONT-01"), "rehydrate InTransit container");
+        check(s.getDepartedAt() == t1, "rehydrate InTransit departedAt");
+    }
+
+    // 3. ArrivedAtPort (bắt buộc có container, departedAt, arrivedAt).
+    {
+        Shipment s = Shipment::rehydrate(
+            "SHP-R3", "LINE-1", "ROUTE-1", std::string("CONT-02"),
+            ShipmentStatus::ArrivedAtPort, t0,
+            t1, t2, std::nullopt, std::nullopt,
+            {}, std::nullopt);
+        check(s.getStatus() == ShipmentStatus::ArrivedAtPort, "rehydrate ArrivedAtPort");
+        check(s.getArrivedAt() == t2, "rehydrate ArrivedAtPort arrivedAt");
+    }
+
+    // 4. Completed: hợp lệ cả khi đã thu hồi container (nullopt) lẫn khi vẫn còn gắn container.
+    {
+        Shipment detached = Shipment::rehydrate(
+            "SHP-R4A", "LINE-1", "ROUTE-1", std::nullopt,
+            ShipmentStatus::Completed, t0,
+            t1, t2, t3, std::nullopt,
+            {s0}, std::nullopt);
+        check(detached.getStatus() == ShipmentStatus::Completed, "rehydrate Completed detached");
+        check(!detached.getContainerId().has_value(), "rehydrate Completed container nullopt");
+        check(detached.getCompletedAt() == t3, "rehydrate Completed completedAt");
+
+        Shipment attached = Shipment::rehydrate(
+            "SHP-R4B", "LINE-1", "ROUTE-1", std::string("CONT-03"),
+            ShipmentStatus::Completed, t0,
+            t1, t2, t3, std::nullopt,
+            {}, std::nullopt);
+        check(attached.getContainerId() == std::optional<std::string>("CONT-03"),
+              "rehydrate Completed with container still attached");
+    }
+
+    // 5. Cancelled: hợp lệ cả khi không có container lẫn khi vẫn còn gắn container, có thể kèm phụ phí ghi trước khi hủy.
+    {
+        Shipment detached = Shipment::rehydrate(
+            "SHP-R5A", "LINE-1", "ROUTE-1", std::nullopt,
+            ShipmentStatus::Cancelled, t0,
+            std::nullopt, std::nullopt, std::nullopt, t1,
+            {s0}, Money(300000));
+        check(detached.getStatus() == ShipmentStatus::Cancelled, "rehydrate Cancelled detached");
+        check(detached.getCancelledAt() == t1, "rehydrate Cancelled cancelledAt");
+        check(detached.getCancellationFee() == Money(300000), "rehydrate Cancelled fee");
+        check(detached.getSurcharges().size() == 1, "rehydrate Cancelled preserves prior surcharge");
+
+        Shipment attached = Shipment::rehydrate(
+            "SHP-R5B", "LINE-1", "ROUTE-1", std::string("CONT-04"),
+            ShipmentStatus::Cancelled, t0,
+            std::nullopt, std::nullopt, std::nullopt, t0,
+            {}, Money(150000));
+        check(attached.getContainerId() == std::optional<std::string>("CONT-04"),
+              "rehydrate Cancelled with container still attached");
+    }
+
+    // Các ca vi phạm bất biến phải bị từ chối bằng std::invalid_argument.
+    checkThrows<std::invalid_argument>(
+        [&] {
+            (void)Shipment::rehydrate(
+                "SHP-BAD1", "LINE-1", "ROUTE-1", std::nullopt,
+                static_cast<ShipmentStatus>(99), t0,
+                std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+                {}, std::nullopt);
+        },
+        "rehydrate rejects invalid ShipmentStatus");
+
+    checkThrows<std::invalid_argument>(
+        [&] {
+            (void)Shipment::rehydrate(
+                "SHP-BAD2", "LINE-1", "ROUTE-1", std::nullopt,
+                ShipmentStatus::InTransit, t0,
+                t1, std::nullopt, std::nullopt, std::nullopt,
+                {}, std::nullopt);
+        },
+        "rehydrate rejects InTransit without container");
+
+    checkThrows<std::invalid_argument>(
+        [&] {
+            (void)Shipment::rehydrate(
+                "SHP-BAD3", "LINE-1", "ROUTE-1", std::nullopt,
+                ShipmentStatus::ArrivedAtPort, t0,
+                t1, t2, std::nullopt, std::nullopt,
+                {}, std::nullopt);
+        },
+        "rehydrate rejects ArrivedAtPort without container");
+
+    checkThrows<std::invalid_argument>(
+        [&] {
+            (void)Shipment::rehydrate(
+                "SHP-BAD4", "LINE-1", "ROUTE-1", std::string("CONT-01"),
+                ShipmentStatus::BookingIssued, t0,
+                t1, std::nullopt, std::nullopt, std::nullopt,
+                {}, std::nullopt);
+        },
+        "rehydrate rejects BookingIssued with departedAt");
+
+    checkThrows<std::invalid_argument>(
+        [&] {
+            (void)Shipment::rehydrate(
+                "SHP-BAD5", "LINE-1", "ROUTE-1", std::nullopt,
+                ShipmentStatus::Completed, t0,
+                t2, t1, t3, std::nullopt,
+                {}, std::nullopt);
+        },
+        "rehydrate rejects non-monotonic milestones (arrivedAt < departedAt)");
+
+    checkThrows<std::invalid_argument>(
+        [&] {
+            (void)Shipment::rehydrate(
+                "SHP-BAD6", "LINE-1", "ROUTE-1", std::nullopt,
+                ShipmentStatus::Completed, t0,
+                t1, t2, t3, std::nullopt,
+                {}, Money(100000));
+        },
+        "rehydrate rejects Completed with cancellationFee");
+
+    checkThrows<std::invalid_argument>(
+        [&] {
+            (void)Shipment::rehydrate(
+                "SHP-BAD7", "LINE-1", "ROUTE-1", std::nullopt,
+                ShipmentStatus::Cancelled, t0,
+                std::nullopt, std::nullopt, std::nullopt, t1,
+                {}, Money(0));
+        },
+        "rehydrate rejects Cancelled with zero cancellationFee");
+
+    checkThrows<std::invalid_argument>(
+        [&] {
+            (void)Shipment::rehydrate(
+                "SHP-BAD8", "LINE-1", "ROUTE-1", std::nullopt,
+                ShipmentStatus::Cancelled, t0,
+                t1, std::nullopt, std::nullopt, t2,
+                {}, Money(100000));
+        },
+        "rehydrate rejects Cancelled with departedAt");
+
+    checkThrows<std::invalid_argument>(
+        [&] {
+            (void)Shipment::rehydrate(
+                "SHP-BAD9", "LINE-1", "ROUTE-1", std::nullopt,
+                ShipmentStatus::BookingIssued, t0,
+                std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+                {SurchargeRecord(SurchargeType::THC, Money(1000), beforeT0)}, std::nullopt);
+        },
+        "rehydrate rejects surcharge recordedAt < createdAt");
+
+    checkThrows<std::invalid_argument>(
+        [&] {
+            (void)Shipment::rehydrate(
+                "SHP-BAD10", "LINE-1", "ROUTE-1", std::nullopt,
+                ShipmentStatus::BookingIssued, t0,
+                std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+                {s0, SurchargeRecord(SurchargeType::THC, Money(5000), t1)}, std::nullopt);
+        },
+        "rehydrate rejects duplicate SurchargeType");
+}
+
 } // namespace
 
 int main() {
@@ -442,6 +636,7 @@ int main() {
     testCancelBehavior();
     testSurchargesManagement();
     testEntityEqualityAndCopyMoveIndependence();
+    testRehydrateValidAndInvalidCases();
 
     if (g_failedChecks != 0) {
         std::cerr << "ShipmentTest failed with " << g_failedChecks << " error(s).\n";

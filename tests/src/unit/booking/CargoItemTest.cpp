@@ -43,10 +43,14 @@ void testValidConstructionAndTrimming() {
     check(item.getProductName() == "Electronic Components", "productName matches");
     check(item.getAmount() == Money(1500000), "amount matches");
 
-    // Trim khoảng trắng đầu/cuối (C-06).
+    // Trim khoảng trắng đầu/cuối (C-06), bảo toàn nguyên vẹn chuỗi UTF-8 tiếng Việt.
     CargoItem trimmed("  \t Rice Bag 50kg \r\n", Money(1));
     check(trimmed.getProductName() == "Rice Bag 50kg", "productName trimmed");
     check(trimmed.getAmount() == Money(1), "minimum positive amount accepted");
+
+    CargoItem utf8Item(" \f\vGạo ST25 xuất khẩu\t\n ", Money(50000));
+    check(utf8Item.getProductName() == "Gạo ST25 xuất khẩu",
+          "UTF-8 Vietnamese productName preserved after ASCII trim");
 }
 
 void testInvalidConstruction() {
@@ -58,7 +62,8 @@ void testInvalidConstruction() {
         [] { CargoItem("   \t\n\r ", Money(100)); },
         "whitespace-only productName rejected");
 
-    // amount <= Money(0) (C-04, C-06).
+    // amount <= Money(0) (C-04, C-06): Money(0) kiểm tra biên > Money(0) của CargoItem;
+    // Money(-1)/Money(-50000) được bảo vệ từ gốc bởi constructor Money.
     checkThrows<std::invalid_argument>(
         [] { CargoItem("Valid Cargo", Money(0)); },
         "zero amount rejected");

@@ -85,7 +85,7 @@ void testInvalidConstruction() {
     const SurchargeType type0 = kSurchargeTypes[0].type;
     const DateTime recordedAt(2026, 12, 19, 9, 30, 0);
 
-    // Từ chối amount == 0 và âm (C-04, C-24, EC-8).
+    // Từ chối amount == 0 (nhánh > Money(0) của SurchargeRecord) và số âm (chặn từ constructor Money) (C-04, C-24, EC-8).
     checkThrows<std::invalid_argument>(
         [&] { SurchargeRecord(type0, Money(0), recordedAt); },
         "zero amount rejected");

@@ -15,6 +15,8 @@ using logistics::isValidBookingStatus;
 using logistics::isValidShipmentStatus;
 using logistics::isValidSurchargeType;
 using logistics::kSurchargeTypes;
+using logistics::parseBookingStatus;
+using logistics::parseShipmentStatus;
 using logistics::parseSurchargeType;
 using logistics::toString;
 
@@ -32,6 +34,14 @@ void testBookingStatus() {
     check(isValidBookingStatus(BookingStatus::Cancelled), "Cancelled valid");
     check(toString(BookingStatus::Issued) == "Issued", "Issued string");
     check(toString(BookingStatus::Cancelled) == "Cancelled", "Cancelled string");
+    check(parseBookingStatus("Issued") == BookingStatus::Issued, "parse Issued");
+    check(parseBookingStatus("Cancelled") == BookingStatus::Cancelled, "parse Cancelled");
+    check(!parseBookingStatus("").has_value(), "reject empty BookingStatus");
+    check(!parseBookingStatus("   ").has_value(), "reject blank BookingStatus");
+    check(!parseBookingStatus("issued").has_value(), "reject wrong case BookingStatus");
+    check(!parseBookingStatus(" Issued").has_value(), "reject leading space BookingStatus");
+    check(!parseBookingStatus("Issued ").has_value(), "reject trailing space BookingStatus");
+    check(!parseBookingStatus("Completed").has_value(), "reject unrelated BookingStatus");
 
     const auto invalidStatus = static_cast<BookingStatus>(42);
     check(!isValidBookingStatus(invalidStatus), "invalid BookingStatus rejected");
@@ -56,6 +66,19 @@ void testShipmentStatus() {
     check(toString(ShipmentStatus::ArrivedAtPort) == "ArrivedAtPort", "ArrivedAtPort string");
     check(toString(ShipmentStatus::Completed) == "Completed", "Completed string");
     check(toString(ShipmentStatus::Cancelled) == "Cancelled", "Cancelled string");
+
+    check(parseShipmentStatus("BookingIssued") == ShipmentStatus::BookingIssued, "parse BookingIssued");
+    check(parseShipmentStatus("InTransit") == ShipmentStatus::InTransit, "parse InTransit");
+    check(parseShipmentStatus("ArrivedAtPort") == ShipmentStatus::ArrivedAtPort, "parse ArrivedAtPort");
+    check(parseShipmentStatus("Completed") == ShipmentStatus::Completed, "parse Completed");
+    check(parseShipmentStatus("Cancelled") == ShipmentStatus::Cancelled, "parse Cancelled");
+
+    check(!parseShipmentStatus("").has_value(), "reject empty ShipmentStatus");
+    check(!parseShipmentStatus("   ").has_value(), "reject blank ShipmentStatus");
+    check(!parseShipmentStatus("intransit").has_value(), "reject wrong case ShipmentStatus");
+    check(!parseShipmentStatus(" InTransit").has_value(), "reject leading space ShipmentStatus");
+    check(!parseShipmentStatus("Completed ").has_value(), "reject trailing space ShipmentStatus");
+    check(!parseShipmentStatus("InProgress").has_value(), "reject CustomerOperationStatus value");
 
     const auto invalidStatus = static_cast<ShipmentStatus>(-5);
     check(!isValidShipmentStatus(invalidStatus), "invalid ShipmentStatus rejected");
