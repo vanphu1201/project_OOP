@@ -80,6 +80,8 @@ add_executable(debit_note_service_test
     ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/documents/AdjustmentNote.cpp
     ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/documents/DebitNote.cpp
     ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/documents/DebitNoteService.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/customer/CustomerOperation.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/customer/CustomerOperationService.cpp
     ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/audit/AuditLog.cpp
     ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/audit/AuditLogEntry.cpp
     ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/undo/UndoResult.cpp
@@ -120,6 +122,8 @@ add_executable(documents_menu_test
     ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/documents/AdjustmentNote.cpp
     ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/documents/DebitNote.cpp
     ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/documents/DebitNoteService.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/customer/CustomerOperation.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/customer/CustomerOperationService.cpp
     ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/documents/DemDetAlertService.cpp
     ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/audit/AuditLog.cpp
     ${CMAKE_CURRENT_LIST_DIR}/../../../../src/domain/audit/AuditLogEntry.cpp
