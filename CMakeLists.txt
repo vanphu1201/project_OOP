@@ -322,5 +322,20 @@ endif()
 
 add_test(NAME UndoAuditMenuTest COMMAND undo_audit_menu_test)
 
+# Các module đã sẵn sàng của nhóm (booking, customer, documents và codecs tương ứng)
+add_subdirectory(src/domain/booking)
+add_subdirectory(src/domain/customer)
+# Xử lý tham chiếu chéo: BookingShipmentService gọi CustomerOperationService
+target_link_libraries(logistics_domain_booking PUBLIC logistics_domain_customer)
+
+add_subdirectory(src/domain/documents)
+
+include(src/infrastructure/persistence/codecs/BookingCustomerCodecs.cmake)
+include(src/infrastructure/persistence/codecs/DocumentsCodecs.cmake)
+
+add_subdirectory(src/presentation/booking)
+add_subdirectory(src/presentation/customer)
+add_subdirectory(src/presentation/documents)
+
 # Nơi đăng ký các module con tiếp theo khi thành viên hoàn thiện code:
 # Lưu ý: tests/include/ chỉ dùng cho target kiểm thử (target_include_directories).
