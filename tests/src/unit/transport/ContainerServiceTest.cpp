@@ -1,119 +1,98 @@
-#include <cassert>
-#include <functional>
-#include <iostream>
-#include <stdexcept>
-#include <string>
-
 #include "domain/booking/Shipment.h"
 #include "domain/common/DateTime.h"
-#include "domain/transport/Container.h"
 #include "domain/transport/ContainerService.h"
-#include "fakes/FakeAuditLogger.h"
-#include "fakes/FakeClock.h"
 #include "fakes/FakeDataRepository.h"
 
-using namespace logistics;
+#include <cassert>
+#include <exception>
+#include <stdexcept>
 
 namespace {
 
-void expectThrows(const std::function<void()>& fn, const std::string& label) {
-    bool threw = false;
-    try {
-        fn();
-    } catch (const std::exception&) {
-        threw = true;
-    }
-    if (!threw) {
-        std::cerr << "[FAIL] Expected exception for: " << label << "\n";
-        assert(false);
-    }
-}
+using namespace logistics;
 
-void testAllocateAndReleaseTwoWayLink() {
+void testAllocateAndRelease() {
     FakeDataRepository repo;
-    FakeAuditLogger audit;
-    FakeClock clock;
-    ContainerService service(repo, audit, clock);
+    ContainerService service(repo);
 
-    DateTime now = clock.now();
+    service.registerShippingLine("L1", "Line One", {"R1"});
+    service.registerShippingRoute("R1", "Route One", 1200, {"L1"});
+    service.registerContainer("C1", false);
+    service.registerContainer("C_OOS", true);
 
-    // Tạo dữ liệu thật trong FakeDataRepository
-    repo.saveContainer(Container("C1", ContainerStatus::Available));
-    repo.saveContainer(Container("C2", ContainerStatus::Available));
-    repo.saveContainer(Container("C_OOS", ContainerStatus::OutOfService));
-    repo.saveShipment(Shipment("S1", "L1", "R1", now));
-    repo.saveShipment(Shipment("S2", "L1", "R1", now));
+    Shipment s1("S1", "L1", "R1", DateTime(2026, 12, 20, 8, 0, 0));
+    repo.saveShipment(s1);
 
-    // 1. Phân bổ hợp lệ -> kiểm tra liên kết 2 chiều
-    service.allocateContainer("C1", "R1", "S1", "NVDH");
+    bool threwOutOfService = false;
+    try {
+        service.allocateContainer("C_OOS", "R1", "S0");
+    } catch (const std::logic_error&) {
+        threwOutOfService = true;
+    }
+    assert(threwOutOfService);
 
-    const Container* c1 = repo.findContainerById("C1");
-    const Shipment* s1 = repo.findShipmentById("S1");
-    assert(c1 != nullptr);
-    assert(s1 != nullptr);
-    assert(c1->getStatus() == ContainerStatus::InUse);
-    assert(c1->getShippingRouteId() == "R1");
-    assert(c1->getShipmentId() == "S1");
-    assert(s1->getContainerId().has_value());
-    assert(*s1->getContainerId() == "C1");
+    bool threwReleaseIdle = false;
+    try {
+        service.releaseContainer("C1", "");
+    } catch (const std::logic_error&) {
+        threwReleaseIdle = true;
+    }
+    assert(threwReleaseIdle);
 
-    // 2. Phân bổ trùng container đang InUse -> phải ném lỗi
-    expectThrows([&]() {
-        service.allocateContainer("C1", "R1", "S2", "NVDH");
-    }, "duplicate container allocation");
+    service.allocateContainer("C1", "R1", "S1");
+    assert(repo.findShipmentById("S1")->getContainerId() == "C1");
 
-    // 3. Phân bổ cho shipmentId không tồn tại -> phải ném lỗi
-    expectThrows([&]() {
-        service.allocateContainer("C2", "R1", "S_MISSING", "NVDH");
-    }, "allocate to missing shipment");
+    bool threwDuplicate = false;
+    try {
+        service.allocateContainer("C1", "R1", "S2");
+    } catch (const std::logic_error&) {
+        threwDuplicate = true;
+    }
+    assert(threwDuplicate);
 
-    // 4. Phân bổ container OutOfService -> phải ném lỗi
-    expectThrows([&]() {
-        service.allocateContainer("C_OOS", "R1", "S2", "NVDH");
-    }, "allocate OutOfService container");
+    bool threwMismatch = false;
+    try {
+        service.releaseContainer("C1", "S_WRONG");
+    } catch (const std::logic_error&) {
+        threwMismatch = true;
+    }
+    assert(threwMismatch);
 
-    // 5. Số lượng container Available (chỉ còn C2; không tính C1 đang InUse và C_OOS)
+    service.releaseContainer("C1", "S1");
+    assert(!repo.findShipmentById("S1")->getContainerId().has_value());
     assert(service.listAvailableContainerIds().size() == 1);
 
-    // 6. Thu hồi container -> kiểm tra gỡ liên kết cả 2 chiều
-    service.releaseContainer("C1", "NVDH");
-    c1 = repo.findContainerById("C1");
-    s1 = repo.findShipmentById("S1");
-    assert(c1 != nullptr && c1->isAvailable());
-    assert(c1->getShippingRouteId().empty());
-    assert(c1->getShipmentId().empty());
-    assert(s1 != nullptr && !s1->getContainerId().has_value());
+    // Ca 1: Phân bổ cho shipmentId không tồn tại -> phải ném lỗi
+    bool threwMissingShipment = false;
+    try {
+        service.allocateContainer("C1", "R1", "S_MISSING");
+    } catch (const std::exception&) {
+        threwMissingShipment = true;
+    }
+    assert(threwMissingShipment);
+    assert(service.listAvailableContainerIds().size() == 1);
 
-    // Sau khi thu hồi C1: còn C1 và C2 Available (không tính C_OOS)
-    assert(service.listAvailableContainerIds().size() == 2);
-}
-
-void testRollbackOnCommitFailure() {
-    FakeDataRepository repo;
-    FakeAuditLogger audit;
-    FakeClock clock;
-    ContainerService service(repo, audit, clock);
-
-    repo.saveContainer(Container("C1", ContainerStatus::Available));
-    repo.saveShipment(Shipment("S1", "L1", "R1", clock.now()));
-
+    // Ca 2: Lỗi commit -> rollback sạch cả Container lẫn Shipment
     repo.setFailOnCommit(true);
-    expectThrows([&]() {
-        service.allocateContainer("C1", "R1", "S1", "NVDH");
-    }, "allocate rollback on commit failure");
-
-    // Đảm bảo rollback sạch cả 2 chiều
-    const Container* c1 = repo.findContainerById("C1");
-    const Shipment* s1 = repo.findShipmentById("S1");
-    assert(c1 != nullptr && c1->isAvailable());
-    assert(s1 != nullptr && !s1->getContainerId().has_value());
+    bool threwCommitFail = false;
+    try {
+        service.allocateContainer("C1", "R1", "S1");
+    } catch (const std::exception&) {
+        threwCommitFail = true;
+    }
+    repo.setFailOnCommit(false);
+    assert(threwCommitFail);
+    assert(!repo.findShipmentById("S1")->getContainerId().has_value());
+    assert(service.listAvailableContainerIds().size() == 1);
 }
 
 } // namespace
 
 int main() {
-    testAllocateAndReleaseTwoWayLink();
-    testRollbackOnCommitFailure();
-    std::cout << "[PASS] ContainerServiceTest\n";
+    testAllocateAndRelease();
     return 0;
 }
+```[cite: 2]
+
+---
+
