@@ -418,10 +418,31 @@ add_executable(container_service_test
     src/domain/transport/ShippingLine.cpp
     src/domain/transport/ShippingRoute.cpp
     src/domain/transport/ContainerService.cpp
+    src/domain/booking/Booking.cpp
+    src/domain/booking/CargoItem.cpp
     src/domain/booking/Shipment.cpp
     src/domain/booking/SurchargeRecord.cpp
+    src/domain/customer/Customer.cpp
+    src/domain/customer/CustomerOperation.cpp
+    src/domain/documents/DebitNote.cpp
+    src/domain/documents/AdjustmentNote.cpp
     src/domain/fees/Money.cpp
+    src/domain/fees/DemDetTier.cpp
+    src/domain/fees/Tariff.cpp
+    src/infrastructure/persistence/codecs/BookingCustomerCodecUtils.cpp
+    src/infrastructure/persistence/codecs/CustomerCodec.cpp
+    src/infrastructure/persistence/codecs/CustomerOperationCodec.cpp
+    src/infrastructure/persistence/codecs/BookingCodec.cpp
+    src/infrastructure/persistence/codecs/ShipmentCodec.cpp
+    src/infrastructure/persistence/codecs/DebitNoteCodec.cpp
+    src/infrastructure/persistence/codecs/TariffCodec.cpp
+    src/infrastructure/persistence/codecs/ContainerCodec.cpp
+    src/infrastructure/persistence/codecs/ShippingLineCodec.cpp
+    src/infrastructure/persistence/codecs/ShippingRouteCodec.cpp
     tests/src/fakes/FakeDataRepository.cpp
+    src/domain/audit/AuditLog.cpp
+    src/domain/audit/AuditLogEntry.cpp
+    src/infrastructure/persistence/codecs/FileDataRepository.cpp
 )
 
 target_include_directories(container_service_test PRIVATE
