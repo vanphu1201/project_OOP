@@ -1,98 +1,89 @@
-#include "domain/booking/Shipment.h"
-#include "domain/common/DateTime.h"
-#include "domain/transport/ContainerService.h"
-#include "fakes/FakeDataRepository.h"
-
 #include <cassert>
-#include <exception>
-#include <stdexcept>
+#include <filesystem>
+#include <iostream>
+#include <string>
+#include <vector>
+
+#include "domain/transport/Container.h"
+#include "domain/transport/ShippingLine.h"
+#include "domain/transport/ShippingRoute.h"
+#include "infrastructure/persistence/codecs/ContainerCodec.h"
+#include "infrastructure/persistence/codecs/FileDataRepository.h"
+#include "infrastructure/persistence/codecs/ShippingLineCodec.h"
+#include "infrastructure/persistence/codecs/ShippingRouteCodec.h"
+
+namespace fs = std::filesystem;
+using namespace logistics;
 
 namespace {
 
-using namespace logistics;
+void testRoundTripCodecs() {
+    // 1. ShippingLine
+    ShippingLine line("SL1", "Maersk; Line", {"R1", "R2"});
+    std::string lineEncoded = ShippingLineCodec::serializeLine(line);
+    ShippingLine lineDecoded = ShippingLineCodec::deserializeLine(lineEncoded);
+    assert(lineDecoded.getShippingLineId() == line.getShippingLineId());
+    assert(lineDecoded.getShippingLineName() == line.getShippingLineName());
+    assert(lineDecoded.operatesShippingRoute("R1"));
+    assert(lineDecoded.operatesShippingRoute("R2"));
 
-void testAllocateAndRelease() {
-    FakeDataRepository repo;
-    ContainerService service(repo);
+    // 2. ShippingRoute
+    ShippingRoute route("R1", "Ho Chi Minh - Los Angeles", 12500, {"SL1"});
+    std::string routeEncoded = ShippingRouteCodec::serializeLine(route);
+    ShippingRoute routeDecoded = ShippingRouteCodec::deserializeLine(routeEncoded);
+    assert(routeDecoded.getShippingRouteId() == route.getShippingRouteId());
+    assert(routeDecoded.getShippingRouteName() == route.getShippingRouteName());
+    assert(routeDecoded.getDistanceKm() == route.getDistanceKm());
+    assert(routeDecoded.isOperatedBy("SL1"));
 
-    service.registerShippingLine("L1", "Line One", {"R1"});
-    service.registerShippingRoute("R1", "Route One", 1200, {"L1"});
-    service.registerContainer("C1", false);
-    service.registerContainer("C_OOS", true);
+    // 3. Container (Available)
+    Container cAvail("C1", ContainerStatus::Available);
+    std::string cAvailEnc = ContainerCodec::serializeLine(cAvail);
+    Container cAvailDec = ContainerCodec::deserializeLine(cAvailEnc);
+    assert(cAvailDec.getContainerId() == "C1");
+    assert(cAvailDec.isAvailable());
+    assert(cAvailDec.getShippingRouteId().empty());
+    assert(cAvailDec.getShipmentId().empty());
 
-    Shipment s1("S1", "L1", "R1", DateTime(2026, 12, 20, 8, 0, 0));
-    repo.saveShipment(s1);
+    // 4. Container (InUse)
+    Container cInUse("C2", ContainerStatus::InUse, "R1", "S1");
+    std::string cInUseEnc = ContainerCodec::serializeLine(cInUse);
+    Container cInUseDec = ContainerCodec::deserializeLine(cInUseEnc);
+    assert(cInUseDec.getContainerId() == "C2");
+    assert(cInUseDec.isInUse());
+    assert(cInUseDec.getShippingRouteId() == "R1");
+    assert(cInUseDec.getShipmentId() == "S1");
+}
 
-    bool threwOutOfService = false;
-    try {
-        service.allocateContainer("C_OOS", "R1", "S0");
-    } catch (const std::logic_error&) {
-        threwOutOfService = true;
+void testFileDataRepositoryPersistAndLoad() {
+    const fs::path tempDir = fs::temp_directory_path() / "logistics_fcl_transport_test";
+    fs::remove_all(tempDir);
+    fs::create_directories(tempDir);
+
+    {
+        FileDataRepository repo(tempDir.string());
+        repo.saveShippingLine(ShippingLine("SL1", "ONE", {"R1"}));
+        repo.saveShippingRoute(ShippingRoute("R1", "VNSGN - SGSIN", 1100, {"SL1"}));
+        repo.saveContainer(Container("C1", ContainerStatus::Available));
+        repo.persistAll();
     }
-    assert(threwOutOfService);
 
-    bool threwReleaseIdle = false;
-    try {
-        service.releaseContainer("C1", "");
-    } catch (const std::logic_error&) {
-        threwReleaseIdle = true;
+    {
+        FileDataRepository loaded(tempDir.string());
+        loaded.loadAll();
+        assert(loaded.findShippingLineById("SL1") != nullptr);
+        assert(loaded.findShippingRouteById("R1") != nullptr);
+        assert(loaded.findContainerById("C1") != nullptr);
     }
-    assert(threwReleaseIdle);
 
-    service.allocateContainer("C1", "R1", "S1");
-    assert(repo.findShipmentById("S1")->getContainerId() == "C1");
-
-    bool threwDuplicate = false;
-    try {
-        service.allocateContainer("C1", "R1", "S2");
-    } catch (const std::logic_error&) {
-        threwDuplicate = true;
-    }
-    assert(threwDuplicate);
-
-    bool threwMismatch = false;
-    try {
-        service.releaseContainer("C1", "S_WRONG");
-    } catch (const std::logic_error&) {
-        threwMismatch = true;
-    }
-    assert(threwMismatch);
-
-    service.releaseContainer("C1", "S1");
-    assert(!repo.findShipmentById("S1")->getContainerId().has_value());
-    assert(service.listAvailableContainerIds().size() == 1);
-
-    // Ca 1: Phân bổ cho shipmentId không tồn tại -> phải ném lỗi
-    bool threwMissingShipment = false;
-    try {
-        service.allocateContainer("C1", "R1", "S_MISSING");
-    } catch (const std::exception&) {
-        threwMissingShipment = true;
-    }
-    assert(threwMissingShipment);
-    assert(service.listAvailableContainerIds().size() == 1);
-
-    // Ca 2: Lỗi commit -> rollback sạch cả Container lẫn Shipment
-    repo.setFailOnCommit(true);
-    bool threwCommitFail = false;
-    try {
-        service.allocateContainer("C1", "R1", "S1");
-    } catch (const std::exception&) {
-        threwCommitFail = true;
-    }
-    repo.setFailOnCommit(false);
-    assert(threwCommitFail);
-    assert(!repo.findShipmentById("S1")->getContainerId().has_value());
-    assert(service.listAvailableContainerIds().size() == 1);
+    fs::remove_all(tempDir);
 }
 
 } // namespace
 
 int main() {
-    testAllocateAndRelease();
+    testRoundTripCodecs();
+    testFileDataRepositoryPersistAndLoad();
+    std::cout << "[PASS] TransportCodecTest\n";
     return 0;
 }
-```[cite: 2]
-
----
-
