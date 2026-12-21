@@ -422,7 +422,7 @@ function render(state) {
   if (state.lastOutput) {
     const out = document.getElementById('consoleOut');
     out.textContent = state.lastOutput;
-    out.scrollTop = out.scrollHeight;
+    out.scrollTop = 0;
   }
 }
 

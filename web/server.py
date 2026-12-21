@@ -129,9 +129,9 @@ def load_data_snapshot(data_dir: Path) -> dict[str, Any]:
                     "customerId": r[1],
                     "lineId": r[2],
                     "routeId": r[3],
-                    "status": r[4],
-                    "bookingDate": r[5],
-                    "cutOffTime": r[6],
+                    "bookingDate": r[4],
+                    "cutOffTime": r[5],
+                    "status": r[6],
                     "items": items,
                 }
             )
