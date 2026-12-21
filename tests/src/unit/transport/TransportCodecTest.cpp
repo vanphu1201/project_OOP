@@ -20,8 +20,8 @@ namespace {
 void testRoundTripCodecs() {
     // 1. ShippingLine
     ShippingLine line("SL1", "Maersk; Line", {"R1", "R2"});
-    std::string lineEncoded = ShippingLineCodec::encode(line);
-    ShippingLine lineDecoded = ShippingLineCodec::decode(lineEncoded);
+    std::string lineEncoded = ShippingLineCodec::serializeLine(line);
+    ShippingLine lineDecoded = ShippingLineCodec::deserializeLine(lineEncoded);
     assert(lineDecoded.getShippingLineId() == line.getShippingLineId());
     assert(lineDecoded.getShippingLineName() == line.getShippingLineName());
     assert(lineDecoded.operatesShippingRoute("R1"));
@@ -29,8 +29,8 @@ void testRoundTripCodecs() {
 
     // 2. ShippingRoute
     ShippingRoute route("R1", "Ho Chi Minh - Los Angeles", 12500, {"SL1"});
-    std::string routeEncoded = ShippingRouteCodec::encode(route);
-    ShippingRoute routeDecoded = ShippingRouteCodec::decode(routeEncoded);
+    std::string routeEncoded = ShippingRouteCodec::serializeLine(route);
+    ShippingRoute routeDecoded = ShippingRouteCodec::deserializeLine(routeEncoded);
     assert(routeDecoded.getShippingRouteId() == route.getShippingRouteId());
     assert(routeDecoded.getShippingRouteName() == route.getShippingRouteName());
     assert(routeDecoded.getDistanceKm() == route.getDistanceKm());
@@ -38,8 +38,8 @@ void testRoundTripCodecs() {
 
     // 3. Container (Available)
     Container cAvail("C1", ContainerStatus::Available);
-    std::string cAvailEnc = ContainerCodec::encode(cAvail);
-    Container cAvailDec = ContainerCodec::decode(cAvailEnc);
+    std::string cAvailEnc = ContainerCodec::serializeLine(cAvail);
+    Container cAvailDec = ContainerCodec::deserializeLine(cAvailEnc);
     assert(cAvailDec.getContainerId() == "C1");
     assert(cAvailDec.isAvailable());
     assert(cAvailDec.getShippingRouteId().empty());
@@ -47,8 +47,8 @@ void testRoundTripCodecs() {
 
     // 4. Container (InUse)
     Container cInUse("C2", ContainerStatus::InUse, "R1", "S1");
-    std::string cInUseEnc = ContainerCodec::encode(cInUse);
-    Container cInUseDec = ContainerCodec::decode(cInUseEnc);
+    std::string cInUseEnc = ContainerCodec::serializeLine(cInUse);
+    Container cInUseDec = ContainerCodec::deserializeLine(cInUseEnc);
     assert(cInUseDec.getContainerId() == "C2");
     assert(cInUseDec.isInUse());
     assert(cInUseDec.getShippingRouteId() == "R1");
