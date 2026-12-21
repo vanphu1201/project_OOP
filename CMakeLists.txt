@@ -408,3 +408,110 @@ add_subdirectory(src/presentation/documents)
 
 # Nơi đăng ký các module con tiếp theo khi thành viên hoàn thiện code:
 # Lưu ý: tests/include/ chỉ dùng cho target kiểm thử (target_include_directories).
+
+# --- Unit Tests: Transport & Repository (Nguyễn Thị Hồng Vân - YCTC3) ---
+
+# 1. ContainerServiceTest
+add_executable(container_service_test
+    tests/src/unit/transport/ContainerServiceTest.cpp
+    src/domain/transport/Container.cpp
+    src/domain/transport/ShippingLine.cpp
+    src/domain/transport/ShippingRoute.cpp
+    src/domain/transport/ContainerService.cpp
+    src/domain/booking/Shipment.cpp
+    src/domain/booking/SurchargeRecord.cpp
+    src/domain/fees/Money.cpp
+    tests/src/fakes/FakeDataRepository.cpp
+)
+
+target_include_directories(container_service_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/include
+)
+
+if(MSVC)
+    target_compile_options(container_service_test PRIVATE /W4 /utf-8)
+else()
+    target_compile_options(container_service_test PRIVATE -Wall -Wextra)
+    if(ENABLE_SANITIZERS)
+        target_compile_options(container_service_test PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(container_service_test PRIVATE -fsanitize=address,undefined)
+    endif()
+endif()
+
+add_test(NAME ContainerServiceTest COMMAND container_service_test)
+
+# 2. ShipmentScheduleMonitorTest
+add_executable(shipment_schedule_monitor_test
+    tests/src/unit/transport/ShipmentScheduleMonitorTest.cpp
+    src/domain/transport/DelaySummaryReport.cpp
+    src/domain/transport/ScheduleDelayWarning.cpp
+    src/domain/transport/ShipmentScheduleMonitor.cpp
+    src/domain/booking/Shipment.cpp
+    src/domain/booking/SurchargeRecord.cpp
+    src/domain/fees/Money.cpp
+)
+
+target_include_directories(shipment_schedule_monitor_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/include
+)
+
+if(MSVC)
+    target_compile_options(shipment_schedule_monitor_test PRIVATE /W4 /utf-8)
+else()
+    target_compile_options(shipment_schedule_monitor_test PRIVATE -Wall -Wextra)
+    if(ENABLE_SANITIZERS)
+        target_compile_options(shipment_schedule_monitor_test PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(shipment_schedule_monitor_test PRIVATE -fsanitize=address,undefined)
+    endif()
+endif()
+
+add_test(NAME ShipmentScheduleMonitorTest COMMAND shipment_schedule_monitor_test)
+
+# 3. TransportCodecTest
+add_executable(transport_codec_test
+    tests/src/unit/transport/TransportCodecTest.cpp
+    src/domain/transport/Container.cpp
+    src/domain/transport/ShippingLine.cpp
+    src/domain/transport/ShippingRoute.cpp
+    src/domain/booking/Booking.cpp
+    src/domain/booking/CargoItem.cpp
+    src/domain/booking/Shipment.cpp
+    src/domain/booking/SurchargeRecord.cpp
+    src/domain/customer/Customer.cpp
+    src/domain/customer/CustomerOperation.cpp
+    src/domain/documents/DebitNote.cpp
+    src/domain/documents/AdjustmentNote.cpp
+    src/domain/fees/Money.cpp
+    src/domain/fees/DemDetTier.cpp
+    src/domain/fees/Tariff.cpp
+    src/infrastructure/persistence/codecs/FileDataRepository.cpp
+    src/infrastructure/persistence/codecs/BookingCustomerCodecUtils.cpp
+    src/infrastructure/persistence/codecs/CustomerCodec.cpp
+    src/infrastructure/persistence/codecs/CustomerOperationCodec.cpp
+    src/infrastructure/persistence/codecs/BookingCodec.cpp
+    src/infrastructure/persistence/codecs/ShipmentCodec.cpp
+    src/infrastructure/persistence/codecs/DebitNoteCodec.cpp
+    src/infrastructure/persistence/codecs/TariffCodec.cpp
+    src/infrastructure/persistence/codecs/ContainerCodec.cpp
+    src/infrastructure/persistence/codecs/ShippingLineCodec.cpp
+    src/infrastructure/persistence/codecs/ShippingRouteCodec.cpp
+)
+
+target_include_directories(transport_codec_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/include
+)
+
+if(MSVC)
+    target_compile_options(transport_codec_test PRIVATE /W4 /utf-8)
+else()
+    target_compile_options(transport_codec_test PRIVATE -Wall -Wextra)
+    if(ENABLE_SANITIZERS)
+        target_compile_options(transport_codec_test PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(transport_codec_test PRIVATE -fsanitize=address,undefined)
+    endif()
+endif()
+
+add_test(NAME TransportCodecTest COMMAND transport_codec_test)
