@@ -1,0 +1,94 @@
+=== THÔNG TIN MÔI TRƯỜNG (WSL Ubuntu — ASan + LSan + UBSan) ===
+Ngày chạy: 2026-12-20
+Hệ điều hành: WSL Ubuntu (Linux x86_64)
+Trình biên dịch: g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+CMake: cmake version 4.2.3
+Cờ cấu hình & biên dịch: -DCMAKE_BUILD_TYPE=Debug -DENABLE_SANITIZERS=ON (C++17, -Wall -Wextra -fsanitize=address,undefined -fno-omit-frame-pointer)
+Cờ runtime: ASAN_OPTIONS="detect_leaks=1:abort_on_error=1" UBSAN_OPTIONS="print_stacktrace=1:halt_on_error=1"
+Cách chạy: Sao chép repo sang /tmp/project_OOP_phuc_asan (loại trừ .git, build*, .cache), gắn tạm add_subdirectory(tests/src/unit/booking) và add_subdirectory(tests/src/unit/customer) vào bản sao /tmp, biên dịch toàn bộ (gồm logistics_fcl + 11 test gốc + 21 unit test phân hệ YCTC1 của Phúc), xác nhận symbol __asan_init và chạy ctest --output-on-failure, sau đó dọn sạch /tmp/project_OOP_phuc_asan.
+
+=== 1. KẾT QUẢ BIÊN DỊCH ===
+- Toàn bộ target (logistics_fcl, các thư viện domain/codecs/presentation và 32 executable test) biên dịch & liên kết sạch: 0 warning, 0 error.
+
+=== 2. XÁC NHẬN SYMBOL __asan_init (nm -u) ===
+[OK] logistics_fcl:                  U __asan_init
+[OK] booking_shipment_service_test:                  U __asan_init
+[OK] customer_profile_service_test:                  U __asan_init
+[OK] booking_codec_test:                  U __asan_init
+[OK] customer_menu_test:                  U __asan_init
+
+=== 3. KẾT QUẢ CHẠY CTEST (ASan + LSan + UBSan) ===
+Test project /tmp/project_OOP_phuc_asan/build-asan
+      Start  1: DateTimeRoleTest
+ 1/32 Test  #1: DateTimeRoleTest ........................   Passed    0.01 sec
+      Start  2: ClockTest
+ 2/32 Test  #2: ClockTest ...............................   Passed    0.01 sec
+      Start  3: AuditLogEntryTest
+ 3/32 Test  #3: AuditLogEntryTest .......................   Passed    0.01 sec
+      Start  4: AuditLoggerTest
+ 4/32 Test  #4: AuditLoggerTest .........................   Passed    0.02 sec
+      Start  5: AuditLogTest
+ 5/32 Test  #5: AuditLogTest ............................   Passed    0.01 sec
+      Start  6: UndoResultTest
+ 6/32 Test  #6: UndoResultTest ..........................   Passed    0.01 sec
+      Start  7: TransactionScopeTest
+ 7/32 Test  #7: TransactionScopeTest ....................   Passed    0.01 sec
+      Start  8: UndoServiceTest
+ 8/32 Test  #8: UndoServiceTest .........................   Passed    0.01 sec
+      Start  9: NvdhUndoCommandsTest
+ 9/32 Test  #9: NvdhUndoCommandsTest ....................   Passed    0.02 sec
+      Start 10: NvctUndoCommandsTest
+10/32 Test #10: NvctUndoCommandsTest ....................   Passed    0.02 sec
+      Start 11: UndoAuditMenuTest
+11/32 Test #11: UndoAuditMenuTest .......................   Passed    0.02 sec
+      Start 12: booking_status_enums_test
+12/32 Test #12: booking_status_enums_test ...............   Passed    0.01 sec
+      Start 13: cargo_item_test
+13/32 Test #13: cargo_item_test .........................   Passed    0.01 sec
+      Start 14: booking_test
+14/32 Test #14: booking_test ............................   Passed    0.01 sec
+      Start 15: surcharge_record_test
+15/32 Test #15: surcharge_record_test ...................   Passed    0.01 sec
+      Start 16: shipment_test
+16/32 Test #16: shipment_test ...........................   Passed    0.01 sec
+      Start 17: booking_shipment_service_test
+17/32 Test #17: booking_shipment_service_test ...........   Passed    0.04 sec
+      Start 18: booking_codec_test
+18/32 Test #18: booking_codec_test ......................   Passed    0.02 sec
+      Start 19: shipment_codec_test
+19/32 Test #19: shipment_codec_test .....................   Passed    0.02 sec
+      Start 20: booking_menu_test
+20/32 Test #20: booking_menu_test .......................   Passed    0.03 sec
+      Start 21: string_utils_test
+21/32 Test #21: string_utils_test .......................   Passed    0.01 sec
+      Start 22: customer_test
+22/32 Test #22: customer_test ...........................   Passed    0.01 sec
+      Start 23: customer_operation_status_test
+23/32 Test #23: customer_operation_status_test ..........   Passed    0.01 sec
+      Start 24: customer_operation_test
+24/32 Test #24: customer_operation_test .................   Passed    0.01 sec
+      Start 25: customer_operation_view_test
+25/32 Test #25: customer_operation_view_test ............   Passed    0.01 sec
+      Start 26: customer_operation_query_result_test
+26/32 Test #26: customer_operation_query_result_test ....   Passed    0.01 sec
+      Start 27: customer_profile_service_test
+27/32 Test #27: customer_profile_service_test ...........   Passed    0.02 sec
+      Start 28: customer_operation_service_test
+28/32 Test #28: customer_operation_service_test .........   Passed    0.02 sec
+      Start 29: customer_operation_query_service_test
+29/32 Test #29: customer_operation_query_service_test ...   Passed    0.02 sec
+      Start 30: customer_codec_test
+30/32 Test #30: customer_codec_test .....................   Passed    0.02 sec
+      Start 31: customer_operation_codec_test
+31/32 Test #31: customer_operation_codec_test ...........   Passed    0.01 sec
+      Start 32: customer_menu_test
+32/32 Test #32: customer_menu_test ......................   Passed    0.02 sec
+
+100% tests passed, 0 tests failed out of 32
+
+Total Test time (real) =   0.48 sec
+
+=== 4. TỔNG KẾT ===
+- 32/32 bộ test (11 test gốc + 21 test phân hệ YCTC1 của Phúc) PASS 100%, 0 lỗi AddressSanitizer, 0 lỗi LeakSanitizer, 0 lỗi UndefinedBehaviorSanitizer.
+- Bao gồm đầy đủ các ca kiểm thử mới của đợt sửa P1-14 (ngoại lệ hậu commit trả AuditLogFailed, chặn tràn tổng CargoItem > INT64_MAX), P2-06 (deserializeLine() với '\r' và UTF-8 BOM cho cả 4 codec), P3-03 (tránh trùng ID từ DebitNote, trim choice/correlationId).
+- Đã dọn sạch thư mục tạm /tmp/project_OOP_phuc_asan sau khi hoàn tất.

@@ -1,0 +1,27 @@
+=== KIỂM TRA HỖ TRỢ ASan / UBSan TRÊN MÔI TRƯỜNG HIỆN TẠI ===
+Ngày kiểm tra: 2026-12-19
+Hệ điều hành: Windows (MinGW Makefiles / MSYS2 UCRT64)
+Trình biên dịch: g++.exe (Rev7, Built by MSYS2 project) 16.2.0
+Cờ kiểm tra: -fsanitize=address,undefined -fno-omit-frame-pointer
+
+Kết quả thử biên dịch và liên kết target booking_status_enums_test:
+[ 11%] Building CXX object CMakeFiles/phuc_money_dep.dir/D_/git/fake_repo/project_OOP/src/domain/fees/Money.cpp.obj
+[ 22%] Linking CXX static library libphuc_money_dep.a
+[ 22%] Built target phuc_money_dep
+[ 33%] Building CXX object src_booking/CMakeFiles/logistics_domain_booking.dir/CargoItem.cpp.obj
+[ 44%] Building CXX object src_booking/CMakeFiles/logistics_domain_booking.dir/Booking.cpp.obj
+[ 55%] Building CXX object src_booking/CMakeFiles/logistics_domain_booking.dir/SurchargeRecord.cpp.obj
+[ 66%] Building CXX object src_booking/CMakeFiles/logistics_domain_booking.dir/Shipment.cpp.obj
+[ 77%] Linking CXX static library liblogistics_domain_booking.a
+[ 77%] Built target logistics_domain_booking
+[ 88%] Building CXX object tests_booking/CMakeFiles/booking_status_enums_test.dir/StatusEnumsTest.cpp.obj
+[100%] Linking CXX executable booking_status_enums_test.exe
+C:/msys64/ucrt64/bin/../lib/gcc/x86_64-w64-mingw32/16.2.0/../../../../x86_64-w64-mingw32/bin/ld.exe: cannot find -lasan: No such file or directory
+C:/msys64/ucrt64/bin/../lib/gcc/x86_64-w64-mingw32/16.2.0/../../../../x86_64-w64-mingw32/bin/ld.exe: cannot find -lubsan: No such file or directory
+collect2.exe: error: ld returned 1 exit status
+mingw32-make[3]: *** [tests_booking\CMakeFiles\booking_status_enums_test.dir\build.make:104: tests_booking/booking_status_enums_test.exe] Error 1
+
+=== LÝ DO & KẾ HOẠCH XỬ LÝ ===
+- Toolchain MinGW-w64 GCC (MSYS2 UCRT64) trên Windows không cung cấp thư viện runtime libasan và libubsan nên bước liên kết thất bại với lỗi "cannot find -lasan" và "cannot find -lubsan".
+- Trạng thái này không chứng minh mã nguồn đã qua kiểm tra ASan/UBSan/LSan; cần bật -DENABLE_SANITIZERS=ON khi nhóm chạy trên môi trường Linux/CI (GCC/Clang) hoặc toolchain hỗ trợ sanitizer đầy đủ để kiểm chứng bộ nhớ ở bước tích hợp D4.
+- Cập nhật ngày 2026-12-20: Đã hoàn tất kiểm chứng đầy đủ AddressSanitizer + LeakSanitizer + UndefinedBehaviorSanitizer trên WSL Ubuntu (g++ 15.2.0, xác nhận symbol __asan_init, 32/32 test PASS, 0 lỗi sanitizer); xem bằng chứng thực chạy tại docs/test-evidence/Phuc_07_ASan_UBSan_Pass.txt.

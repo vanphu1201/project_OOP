@@ -1,0 +1,231 @@
+=== THÔNG TIN MÔI TRƯỜNG ===
+Ngày chạy: 2026-12-20
+Hệ điều hành: Windows (MinGW Makefiles / MSYS2 UCRT64)
+Trình biên dịch: g++.exe (Rev7, Built by MSYS2 project) 16.2.0
+Chuẩn ngôn ngữ & cờ biên dịch: C++17 (-Wall -Wextra)
+Phạm vi kiểm chứng: Toàn bộ Entity/Value Object và 4 Domain Service của phân hệ booking/ & customer/ (CustomerProfileService, CustomerOperationService, CustomerOperationQueryService, BookingShipmentService)
+
+=== 1. CHẠY TRÊN THƯ MỤC BUILD GỐC CỦA REPO ===
+Lệnh:
+  cmake -S . -B build
+  cmake --build build
+  ctest --test-dir build -R "booking|customer" --output-on-failure
+
+Kết quả:
+-- Configuring done (0.2s)
+-- Generating done (0.5s)
+-- Build files have been written to: D:/git/fake_repo/project_OOP/build
+[  2%] Built target logistics_fcl
+[  5%] Built target datetime_role_test
+[ 11%] Built target clock_test
+[ 15%] Built target audit_log_entry_test
+[ 22%] Built target audit_logger_test
+[ 30%] Built target audit_log_test
+[ 35%] Built target undo_result_test
+[ 38%] Built target transaction_scope_test
+[ 48%] Built target undo_service_test
+[ 69%] Built target nvdh_undo_commands_test
+[ 86%] Built target nvct_undo_commands_test
+[100%] Built target undo_audit_menu_test
+Test project D:/git/fake_repo/project_OOP/build
+No tests were found!!!
+
+Ghi chú: CMakeLists.txt gốc (thuộc phạm vi chung, khóa chỉnh sửa) hiện mới đăng ký 11 test của phân hệ clock/audit/undo và chưa gọi add_subdirectory cho src/domain/booking, src/domain/customer, tests/src/unit/booking, tests/src/unit/customer.
+
+=== 2. BUILD SẠCH & CHẠY ĐẦY ĐỦ UNIT TEST PHÂN HỆ BOOKING & CUSTOMER (KÈM TẦNG SERVICE) ===
+Cách chạy: Dùng CMake harness độc lập ngoài repo gọi nguyên văn 4 file CMakeLists.txt thuộc phạm vi của Phúc:
+  - src/domain/booking/CMakeLists.txt
+  - src/domain/customer/CMakeLists.txt
+  - tests/src/unit/booking/CMakeLists.txt
+  - tests/src/unit/customer/CMakeLists.txt
+
+Lệnh build sạch:
+  cmake -S <harness_dir> -B <harness_build> -G "MinGW Makefiles"
+  cmake --build <harness_build>
+
+Kết quả build (C++17, -Wall -Wextra, 0 cảnh báo):
+-- The CXX compiler identification is GNU 16.2.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/msys64/ucrt64/bin/c++.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Configuring done (1.6s)
+-- Generating done (0.9s)
+-- Build files have been written to: C:/Users/ADMIN/.gemini/antigravity/brain/5d19ad56-54de-4ed2-8ab8-4211eb0036e1/scratch/phuc_harness/build
+[  1%] Building CXX object src_booking/CMakeFiles/logistics_domain_booking.dir/CargoItem.cpp.obj
+[  2%] Building CXX object src_booking/CMakeFiles/logistics_domain_booking.dir/Booking.cpp.obj
+[  3%] Building CXX object src_booking/CMakeFiles/logistics_domain_booking.dir/SurchargeRecord.cpp.obj
+[  5%] Building CXX object src_booking/CMakeFiles/logistics_domain_booking.dir/Shipment.cpp.obj
+[  6%] Building CXX object src_booking/CMakeFiles/logistics_domain_booking.dir/BookingShipmentService.cpp.obj
+[  7%] Building CXX object src_booking/CMakeFiles/logistics_domain_booking.dir/D_/git/fake_repo/project_OOP/src/domain/fees/Money.cpp.obj
+[  8%] Linking CXX static library liblogistics_domain_booking.a
+[  8%] Built target logistics_domain_booking
+[ 10%] Building CXX object src_customer/CMakeFiles/logistics_domain_customer.dir/Customer.cpp.obj
+[ 11%] Building CXX object src_customer/CMakeFiles/logistics_domain_customer.dir/CustomerOperation.cpp.obj
+[ 12%] Building CXX object src_customer/CMakeFiles/logistics_domain_customer.dir/CustomerOperationView.cpp.obj
+[ 13%] Building CXX object src_customer/CMakeFiles/logistics_domain_customer.dir/CustomerOperationQueryResult.cpp.obj
+[ 15%] Building CXX object src_customer/CMakeFiles/logistics_domain_customer.dir/CustomerProfileService.cpp.obj
+[ 16%] Building CXX object src_customer/CMakeFiles/logistics_domain_customer.dir/CustomerOperationService.cpp.obj
+[ 17%] Building CXX object src_customer/CMakeFiles/logistics_domain_customer.dir/CustomerOperationQueryService.cpp.obj
+[ 18%] Linking CXX static library liblogistics_domain_customer.a
+[ 18%] Built target logistics_domain_customer
+[ 20%] Building CXX object tests_booking/CMakeFiles/booking_status_enums_test.dir/StatusEnumsTest.cpp.obj
+[ 21%] Linking CXX executable booking_status_enums_test.exe
+[ 21%] Built target booking_status_enums_test
+[ 22%] Building CXX object tests_booking/CMakeFiles/cargo_item_test.dir/CargoItemTest.cpp.obj
+[ 23%] Linking CXX executable cargo_item_test.exe
+[ 23%] Built target cargo_item_test
+[ 25%] Building CXX object tests_booking/CMakeFiles/booking_test.dir/BookingTest.cpp.obj
+[ 26%] Linking CXX executable booking_test.exe
+[ 26%] Built target booking_test
+[ 27%] Building CXX object tests_booking/CMakeFiles/surcharge_record_test.dir/SurchargeRecordTest.cpp.obj
+[ 28%] Linking CXX executable surcharge_record_test.exe
+[ 28%] Built target surcharge_record_test
+[ 30%] Building CXX object tests_booking/CMakeFiles/shipment_test.dir/ShipmentTest.cpp.obj
+[ 31%] Linking CXX executable shipment_test.exe
+[ 31%] Built target shipment_test
+[ 32%] Building CXX object tests_booking/CMakeFiles/booking_shipment_service_test.dir/BookingShipmentServiceTest.cpp.obj
+[ 33%] Building CXX object tests_booking/CMakeFiles/booking_shipment_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/audit/AuditLog.cpp.obj
+[ 35%] Building CXX object tests_booking/CMakeFiles/booking_shipment_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/audit/AuditLogEntry.cpp.obj
+[ 36%] Building CXX object tests_booking/CMakeFiles/booking_shipment_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/customer/Customer.cpp.obj
+[ 37%] Building CXX object tests_booking/CMakeFiles/booking_shipment_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/customer/CustomerOperation.cpp.obj
+[ 38%] Building CXX object tests_booking/CMakeFiles/booking_shipment_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/customer/CustomerOperationService.cpp.obj
+[ 40%] Building CXX object tests_booking/CMakeFiles/booking_shipment_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/documents/AdjustmentNote.cpp.obj
+[ 41%] Building CXX object tests_booking/CMakeFiles/booking_shipment_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/documents/DebitNote.cpp.obj
+[ 42%] Building CXX object tests_booking/CMakeFiles/booking_shipment_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/transport/Container.cpp.obj
+[ 43%] Building CXX object tests_booking/CMakeFiles/booking_shipment_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/transport/ShippingLine.cpp.obj
+[ 45%] Building CXX object tests_booking/CMakeFiles/booking_shipment_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/transport/ShippingRoute.cpp.obj
+[ 46%] Building CXX object tests_booking/CMakeFiles/booking_shipment_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/undo/UndoResult.cpp.obj
+[ 47%] Building CXX object tests_booking/CMakeFiles/booking_shipment_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/undo/UndoService.cpp.obj
+[ 48%] Building CXX object tests_booking/CMakeFiles/booking_shipment_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/undo/commands/AllocateContainerCommand.cpp.obj
+[ 50%] Building CXX object tests_booking/CMakeFiles/booking_shipment_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/undo/commands/RecordSurchargeCommand.cpp.obj
+[ 51%] Building CXX object tests_booking/CMakeFiles/booking_shipment_service_test.dir/D_/git/fake_repo/project_OOP/tests/src/fakes/FakeAuditLogger.cpp.obj
+[ 52%] Building CXX object tests_booking/CMakeFiles/booking_shipment_service_test.dir/D_/git/fake_repo/project_OOP/tests/src/fakes/FakeClock.cpp.obj
+[ 53%] Linking CXX executable booking_shipment_service_test.exe
+[ 53%] Built target booking_shipment_service_test
+[ 55%] Building CXX object tests_customer/CMakeFiles/customer_test.dir/CustomerTest.cpp.obj
+[ 56%] Linking CXX executable customer_test.exe
+[ 56%] Built target customer_test
+[ 57%] Building CXX object tests_customer/CMakeFiles/customer_operation_status_test.dir/CustomerOperationStatusTest.cpp.obj
+[ 58%] Linking CXX executable customer_operation_status_test.exe
+[ 58%] Built target customer_operation_status_test
+[ 60%] Building CXX object tests_customer/CMakeFiles/customer_operation_test.dir/CustomerOperationTest.cpp.obj
+[ 61%] Linking CXX executable customer_operation_test.exe
+[ 61%] Built target customer_operation_test
+[ 62%] Building CXX object tests_customer/CMakeFiles/customer_operation_view_test.dir/CustomerOperationViewTest.cpp.obj
+[ 63%] Linking CXX executable customer_operation_view_test.exe
+[ 63%] Built target customer_operation_view_test
+[ 65%] Building CXX object tests_customer/CMakeFiles/customer_operation_query_result_test.dir/CustomerOperationQueryResultTest.cpp.obj
+[ 66%] Linking CXX executable customer_operation_query_result_test.exe
+[ 66%] Built target customer_operation_query_result_test
+[ 67%] Building CXX object tests_customer/CMakeFiles/customer_profile_service_test.dir/CustomerProfileServiceTest.cpp.obj
+[ 68%] Building CXX object tests_customer/CMakeFiles/customer_profile_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/audit/AuditLog.cpp.obj
+[ 70%] Building CXX object tests_customer/CMakeFiles/customer_profile_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/audit/AuditLogEntry.cpp.obj
+[ 71%] Building CXX object tests_customer/CMakeFiles/customer_profile_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/documents/AdjustmentNote.cpp.obj
+[ 72%] Building CXX object tests_customer/CMakeFiles/customer_profile_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/documents/DebitNote.cpp.obj
+[ 73%] Building CXX object tests_customer/CMakeFiles/customer_profile_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/transport/Container.cpp.obj
+[ 75%] Building CXX object tests_customer/CMakeFiles/customer_profile_service_test.dir/D_/git/fake_repo/project_OOP/tests/src/fakes/FakeAuditLogger.cpp.obj
+[ 76%] Building CXX object tests_customer/CMakeFiles/customer_profile_service_test.dir/D_/git/fake_repo/project_OOP/tests/src/fakes/FakeClock.cpp.obj
+[ 77%] Linking CXX executable customer_profile_service_test.exe
+[ 77%] Built target customer_profile_service_test
+[ 78%] Building CXX object tests_customer/CMakeFiles/customer_operation_service_test.dir/CustomerOperationServiceTest.cpp.obj
+[ 80%] Building CXX object tests_customer/CMakeFiles/customer_operation_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/audit/AuditLog.cpp.obj
+[ 81%] Building CXX object tests_customer/CMakeFiles/customer_operation_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/audit/AuditLogEntry.cpp.obj
+[ 82%] Building CXX object tests_customer/CMakeFiles/customer_operation_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/documents/AdjustmentNote.cpp.obj
+[ 83%] Building CXX object tests_customer/CMakeFiles/customer_operation_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/documents/DebitNote.cpp.obj
+[ 85%] Building CXX object tests_customer/CMakeFiles/customer_operation_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/transport/Container.cpp.obj
+[ 86%] Building CXX object tests_customer/CMakeFiles/customer_operation_service_test.dir/D_/git/fake_repo/project_OOP/tests/src/fakes/FakeAuditLogger.cpp.obj
+[ 87%] Building CXX object tests_customer/CMakeFiles/customer_operation_service_test.dir/D_/git/fake_repo/project_OOP/tests/src/fakes/FakeClock.cpp.obj
+[ 88%] Linking CXX executable customer_operation_service_test.exe
+[ 88%] Built target customer_operation_service_test
+[ 90%] Building CXX object tests_customer/CMakeFiles/customer_operation_query_service_test.dir/CustomerOperationQueryServiceTest.cpp.obj
+[ 91%] Building CXX object tests_customer/CMakeFiles/customer_operation_query_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/audit/AuditLog.cpp.obj
+[ 92%] Building CXX object tests_customer/CMakeFiles/customer_operation_query_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/audit/AuditLogEntry.cpp.obj
+[ 93%] Building CXX object tests_customer/CMakeFiles/customer_operation_query_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/documents/AdjustmentNote.cpp.obj
+[ 95%] Building CXX object tests_customer/CMakeFiles/customer_operation_query_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/documents/DebitNote.cpp.obj
+[ 96%] Building CXX object tests_customer/CMakeFiles/customer_operation_query_service_test.dir/D_/git/fake_repo/project_OOP/src/domain/transport/Container.cpp.obj
+[ 97%] Building CXX object tests_customer/CMakeFiles/customer_operation_query_service_test.dir/D_/git/fake_repo/project_OOP/tests/src/fakes/FakeAuditLogger.cpp.obj
+[ 98%] Building CXX object tests_customer/CMakeFiles/customer_operation_query_service_test.dir/D_/git/fake_repo/project_OOP/tests/src/fakes/FakeClock.cpp.obj
+[100%] Linking CXX executable customer_operation_query_service_test.exe
+[100%] Built target customer_operation_query_service_test
+
+=== 3. KẾT QUẢ CHẠY CTEST ===
+--- 3a. Chạy với bộ lọc -R "booking|customer" ---
+Lệnh: ctest --test-dir <harness_build> -R "booking|customer" --output-on-failure
+Tổng kết: 11 passed / 0 failed (100% tests passed out of 11)
+
+Test project C:/Users/ADMIN/.gemini/antigravity/brain/5d19ad56-54de-4ed2-8ab8-4211eb0036e1/scratch/phuc_harness/build
+      Start  1: booking_status_enums_test
+ 1/11 Test  #1: booking_status_enums_test ...............   Passed    0.05 sec
+      Start  3: booking_test
+ 2/11 Test  #3: booking_test ............................   Passed    0.05 sec
+      Start  6: booking_shipment_service_test
+ 3/11 Test  #6: booking_shipment_service_test ...........   Passed    0.04 sec
+      Start  7: customer_test
+ 4/11 Test  #7: customer_test ...........................   Passed    0.05 sec
+      Start  8: customer_operation_status_test
+ 5/11 Test  #8: customer_operation_status_test ..........   Passed    0.05 sec
+      Start  9: customer_operation_test
+ 6/11 Test  #9: customer_operation_test .................   Passed    0.05 sec
+      Start 10: customer_operation_view_test
+ 7/11 Test #10: customer_operation_view_test ............   Passed    0.05 sec
+      Start 11: customer_operation_query_result_test
+ 8/11 Test #11: customer_operation_query_result_test ....   Passed    0.04 sec
+      Start 12: customer_profile_service_test
+ 9/11 Test #12: customer_profile_service_test ...........   Passed    0.04 sec
+      Start 13: customer_operation_service_test
+10/11 Test #13: customer_operation_service_test .........   Passed    0.04 sec
+      Start 14: customer_operation_query_service_test
+11/11 Test #14: customer_operation_query_service_test ...   Passed    0.03 sec
+
+100% tests passed out of 11
+
+Total Test time (real) =   0.55 sec
+
+Ghi chú: 3 test thuộc thư mục tests/src/unit/booking/ có tên mục tiêu không chứa chuỗi "booking" hay "customer" (cargo_item_test, surcharge_record_test, shipment_test) nên không khớp regex -R "booking|customer"; được chạy đầy đủ ở mục 3b bên dưới.
+
+--- 3b. Chạy toàn bộ 14/14 unit test của phân hệ booking/ & customer/ ---
+Lệnh: ctest --test-dir <harness_build> --output-on-failure
+Tổng kết: 14 passed / 0 failed (100% tests passed out of 14)
+
+Test project C:/Users/ADMIN/.gemini/antigravity/brain/5d19ad56-54de-4ed2-8ab8-4211eb0036e1/scratch/phuc_harness/build
+      Start  1: booking_status_enums_test
+ 1/14 Test  #1: booking_status_enums_test ...............   Passed    0.02 sec
+      Start  2: cargo_item_test
+ 2/14 Test  #2: cargo_item_test .........................   Passed    0.05 sec
+      Start  3: booking_test
+ 3/14 Test  #3: booking_test ............................   Passed    0.02 sec
+      Start  4: surcharge_record_test
+ 4/14 Test  #4: surcharge_record_test ...................   Passed    0.05 sec
+      Start  5: shipment_test
+ 5/14 Test  #5: shipment_test ...........................   Passed    0.05 sec
+      Start  6: booking_shipment_service_test
+ 6/14 Test  #6: booking_shipment_service_test ...........   Passed    0.02 sec
+      Start  7: customer_test
+ 7/14 Test  #7: customer_test ...........................   Passed    0.02 sec
+      Start  8: customer_operation_status_test
+ 8/14 Test  #8: customer_operation_status_test ..........   Passed    0.02 sec
+      Start  9: customer_operation_test
+ 9/14 Test  #9: customer_operation_test .................   Passed    0.02 sec
+      Start 10: customer_operation_view_test
+10/14 Test #10: customer_operation_view_test ............   Passed    0.02 sec
+      Start 11: customer_operation_query_result_test
+11/14 Test #11: customer_operation_query_result_test ....   Passed    0.02 sec
+      Start 12: customer_profile_service_test
+12/14 Test #12: customer_profile_service_test ...........   Passed    0.02 sec
+      Start 13: customer_operation_service_test
+13/14 Test #13: customer_operation_service_test .........   Passed    0.02 sec
+      Start 14: customer_operation_query_service_test
+14/14 Test #14: customer_operation_query_service_test ...   Passed    0.02 sec
+
+100% tests passed out of 14
+
+Total Test time (real) =   0.35 sec
+
+=== 4. KIỂM TRA LẠI HỖ TRỢ ASan / UBSan ===
+Lệnh thử:
+  cmake -S <harness_dir> -B <harness_build_san> -G "MinGW Makefiles" -DENABLE_SANITIZERS=ON
+  cmake --build <harness_build_san> --target booking_status_enums_test
+
+Kết quả: Tiếp tục thất bại ở bước liên kết với lỗi "cannot find -lasan: No such file or directory" và "cannot find -lubsan: No such file or directory" trên MinGW-w64 GCC 16.2.0 (MSYS2 UCRT64); không có clang++/MSVC khả dụng trong PATH. Giữ nguyên ghi chú môi trường tại docs/test-evidence/Phuc_02_ASan_UBSan_MoiTruong.txt.

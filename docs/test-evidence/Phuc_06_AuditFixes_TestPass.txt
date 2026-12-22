@@ -1,0 +1,118 @@
+=== THÔNG TIN MÔI TRƯỜNG ===
+Ngày chạy: 2026-12-20
+Hệ điều hành: Windows (MinGW Makefiles / MSYS2 UCRT64)
+Trình biên dịch: g++.exe (Rev7, Built by MSYS2 project) 16.2.0
+CMake: cmake version 4.4.3
+Chuẩn ngôn ngữ & cờ biên dịch: C++17 (-Wall -Wextra)
+Phạm vi kiểm chứng (Đợt C + Đợt D — Vá sau Audit toàn hệ thống):
+- Đợt C (đã commit 2cf30a5, 150efc8, cd70ebb):
+  + BookingMenu.cpp: chặn cận trên kMaxCargoItemsPerBooking (1000) và bọc toàn bộ reserve() + vòng lặp nhập CargoItem trong try/catch (chống bad_alloc / length_error).
+  + BookingShipmentService.cpp: tạo std::unique_ptr<AllocateContainerCommand> và std::unique_ptr<RecordSurchargeCommand> TRƯỚC scope.commit() cùng reserveCapacity().
+  + Shipment.cpp (Shipment::rehydrate): bổ sung kiểm tra mọi SurchargeRecord trên Shipment Cancelled phải thỏa recordedAt <= cancelledAt.
+  + BookingCustomerCodecs.cmake: loại bỏ if(TARGET ...) lệ thuộc thứ tự; khai báo phụ thuộc tường minh lên cả logistics_domain_booking và logistics_domain_customer.
+  + Dọn sạch: bỏ 3 header thừa (<cctype>, <cerrno>, <cstdlib>) trong BookingCustomerCodecUtils.cpp; xóa trailing spaces ở dòng 49 và 59 trong CustomerOperation.cpp.
+  + Bổ sung Unit Test: thêm mới tests/src/unit/customer/StringUtilsTest.cpp (target string_utils_test) và mở rộng ca biên cho ShipmentTest, 4 bộ CodecTest, BookingMenuTest và CustomerMenuTest.
+- Đợt D (vá theo full_system_audit_report.md — P1-14, P2-06, P3-03):
+  + P1-14: bọc toàn bộ bước hậu scope.commit() (registerCommand, tạo AffectedObjectChange, auditLog_.recordSuccess) trong try/catch (const std::exception&) + catch (...) tại BookingShipmentService.cpp và CustomerProfileService.cpp để trả AuditLogFailed thay vì văng ngoại lệ khỏi Service; kiểm tra chống tràn tổng CargoItem (> INT64_MAX) ngay bước validate đầu của createBookingAndShipment và bảo vệ snapshotBooking().
+  + P2-06: bổ sung codec_utils::normalizeCodecLine() (cắt '\r' cuối dòng và loại UTF-8 BOM "\xEF\xBB\xBF") gọi trực tiếp trong deserializeLine() của cả 4 codec (Customer, CustomerOperation, Booking, Shipment) và xử lý BOM đầu tệp ở readNonEmptyCodecLines().
+  + P3-03: xóa biến chết bool eof trong CustomerMenu.cpp; quét thêm getAllDebitNotes() trong BookingShipmentService::generateUniqueBookingShipmentId(); trim khoảng trắng ASCII cho choice và correlationId không rỗng trong BookingMenu & CustomerMenu (bảo toàn spec test correlationId trắng).
+  + Bổ sung Unit Test mới: ThrowingAuditLogger (post-commit exception trên 5 thao tác ghi BookingShipmentService và 2 thao tác ghi CustomerProfileService), tràn tổng CargoItem (> INT64_MAX), deserializeLine() trực tiếp với '\r' + UTF-8 BOM cho cả 4 codec, skip ID trùng DebitNote và trim choice/correlationId.
+
+=== 1. KIỂM CHỨNG BUILD & TEST GỐC CỦA REPO (OUT-OF-TREE, KHÔNG LÀM BẨN REPO) ===
+Lệnh:
+  cmake -S D:/git/fake_repo/project_OOP -B <scratch>/root_mingw_build -G "MinGW Makefiles"
+  cmake --build <scratch>/root_mingw_build -j 4
+  ctest --test-dir <scratch>/root_mingw_build --output-on-failure
+
+Kết quả biên dịch (0 warning, 0 error):
+- Biên dịch & liên kết thành công target chính logistics_fcl.exe (đã tích hợp đầy đủ booking, customer, codecs, presentation) cùng toàn bộ 11 target test gốc.
+
+Kết quả CTest (11/11 PASS):
+Test project C:/Users/ADMIN/.gemini/antigravity/brain/d17f7fe2-ff32-437d-8db8-8acd2245ef71/scratch/root_mingw_build
+      Start  1: DateTimeRoleTest
+ 1/11 Test  #1: DateTimeRoleTest .................   Passed    0.06 sec
+      Start  2: ClockTest
+ 2/11 Test  #2: ClockTest ........................   Passed    0.04 sec
+      Start  3: AuditLogEntryTest
+ 3/11 Test  #3: AuditLogEntryTest ................   Passed    0.05 sec
+      Start  4: AuditLoggerTest
+ 4/11 Test  #4: AuditLoggerTest ..................   Passed    0.07 sec
+      Start  5: AuditLogTest
+ 5/11 Test  #5: AuditLogTest .....................   Passed    0.05 sec
+      Start  6: UndoResultTest
+ 6/11 Test  #6: UndoResultTest ...................   Passed    0.05 sec
+      Start  7: TransactionScopeTest
+ 7/11 Test  #7: TransactionScopeTest .............   Passed    0.04 sec
+      Start  8: UndoServiceTest
+ 8/11 Test  #8: UndoServiceTest ..................   Passed    0.07 sec
+      Start  9: NvdhUndoCommandsTest
+ 9/11 Test  #9: NvdhUndoCommandsTest .............   Passed    0.05 sec
+      Start 10: NvctUndoCommandsTest
+10/11 Test #10: NvctUndoCommandsTest .............   Passed    0.04 sec
+      Start 11: UndoAuditMenuTest
+11/11 Test #11: UndoAuditMenuTest ................   Passed    0.04 sec
+
+100% tests passed out of 11
+
+Total Test time (real) =   0.63 sec
+
+=== 2. BUILD SẠCH & CHẠY ĐẦY ĐỦ 21/21 UNIT TEST PHÂN HỆ BOOKING & CUSTOMER (OUT-OF-TREE) ===
+Cách chạy: CMake harness độc lập ngoài repo gọi nguyên văn 6 file CMakeLists.txt của Phúc + BookingCustomerCodecs.cmake (biên dịch sạch với --clean-first, C++17, -Wall -Wextra).
+Kết quả biên dịch: 0 warning, 0 error trên toàn bộ 5 thư viện tĩnh và 21 target kiểm thử.
+
+Kết quả CTest (21/21 PASS):
+Test project C:/Users/ADMIN/.gemini/antigravity/brain/d17f7fe2-ff32-437d-8db8-8acd2245ef71/scratch/phuc_mingw_harness/build
+      Start  1: booking_status_enums_test
+ 1/21 Test  #1: booking_status_enums_test ...............   Passed    0.11 sec
+      Start  2: cargo_item_test
+ 2/21 Test  #2: cargo_item_test .........................   Passed    0.07 sec
+      Start  3: booking_test
+ 3/21 Test  #3: booking_test ............................   Passed    0.08 sec
+      Start  4: surcharge_record_test
+ 4/21 Test  #4: surcharge_record_test ...................   Passed    0.10 sec
+      Start  5: shipment_test
+ 5/21 Test  #5: shipment_test ...........................   Passed    0.06 sec
+      Start  6: booking_shipment_service_test
+ 6/21 Test  #6: booking_shipment_service_test ...........   Passed    0.10 sec
+      Start  7: booking_codec_test
+ 7/21 Test  #7: booking_codec_test ......................   Passed    0.10 sec
+      Start  8: shipment_codec_test
+ 8/21 Test  #8: shipment_codec_test .....................   Passed    0.10 sec
+      Start  9: booking_menu_test
+ 9/21 Test  #9: booking_menu_test .......................   Passed    0.08 sec
+      Start 10: string_utils_test
+10/21 Test #10: string_utils_test .......................   Passed    0.09 sec
+      Start 11: customer_test
+11/21 Test #11: customer_test ...........................   Passed    0.10 sec
+      Start 12: customer_operation_status_test
+12/21 Test #12: customer_operation_status_test ..........   Passed    0.08 sec
+      Start 13: customer_operation_test
+13/21 Test #13: customer_operation_test .................   Passed    0.08 sec
+      Start 14: customer_operation_view_test
+14/21 Test #14: customer_operation_view_test ............   Passed    0.10 sec
+      Start 15: customer_operation_query_result_test
+15/21 Test #15: customer_operation_query_result_test ....   Passed    0.07 sec
+      Start 16: customer_profile_service_test
+16/21 Test #16: customer_profile_service_test ...........   Passed    0.07 sec
+      Start 17: customer_operation_service_test
+17/21 Test #17: customer_operation_service_test .........   Passed    0.08 sec
+      Start 18: customer_operation_query_service_test
+18/21 Test #18: customer_operation_query_service_test ...   Passed    0.10 sec
+      Start 19: customer_codec_test
+19/21 Test #19: customer_codec_test .....................   Passed    0.13 sec
+      Start 20: customer_operation_codec_test
+20/21 Test #20: customer_operation_codec_test ...........   Passed    0.10 sec
+      Start 21: customer_menu_test
+21/21 Test #21: customer_menu_test ......................   Passed    0.07 sec
+
+100% tests passed out of 21
+
+Total Test time (real) =   2.05 sec
+
+=== 3. KIỂM CHỨNG ĐỘC LẬP THỨ TỰ CMAKE & SANITIZER ===
+- BookingCustomerCodecs.cmake: đã kiểm chứng gắn tests/src/unit/booking trước src/domain/customer -> build & link sạch 0 warning, 0 error.
+- Sanitizer (ASan + LSan + UBSan): trên Windows MinGW-w64 vẫn giữ ghi nhận giới hạn thư viện runtime tại Phuc_02_ASan_UBSan_MoiTruong.txt; đã hoàn tất kiểm chứng đầy đủ trên WSL Ubuntu (g++ 15.2.0) với 32/32 PASS, 0 lỗi sanitizer tại Phuc_07_ASan_UBSan_Pass.txt.
+
+=== 4. KIỂM TRA PHẠM VI & ĐỊNH DẠNG ===
+- Toàn bộ file tạo mới và chỉnh sửa đều UTF-8 không BOM, xuống dòng LF.
+- Chỉ chỉnh sửa file thuộc phạm vi sở hữu của Nguyễn Anh Phúc (Scope Lock); không chỉnh sửa CMakeLists.txt gốc, src/main.cpp hay file phân hệ thành viên khác.

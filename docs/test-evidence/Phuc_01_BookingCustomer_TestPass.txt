@@ -1,0 +1,105 @@
+=== THÔNG TIN MÔI TRƯỜNG ===
+Ngày chạy: 2026-12-19
+Hệ điều hành: Windows (MinGW Makefiles / MSYS2 UCRT64)
+Trình biên dịch: g++.exe (Rev7, Built by MSYS2 project) 16.2.0
+Chuẩn ngôn ngữ & cờ biên dịch: C++17 (-Wall -Wextra)
+
+=== 1. CHẠY TRÊN THƯ MỤC BUILD GỐC CỦA REPO ===
+Lệnh: cmake -S . -B build
+-- Configuring done (0.2s)
+-- Generating done (0.4s)
+-- Build files have been written to: D:/git/fake_repo/project_OOP/build
+
+Lệnh: cmake --build build
+[  7%] Built target logistics_fcl
+[ 14%] Built target datetime_role_test
+[ 33%] Built target clock_test
+[ 44%] Built target audit_log_entry_test
+[ 62%] Built target audit_logger_test
+[ 66%] Building CXX object CMakeFiles/audit_log_test.dir/tests/src/unit/audit/AuditLogTest.cpp.obj
+[ 70%] Building CXX object CMakeFiles/audit_log_test.dir/src/domain/audit/AuditLog.cpp.obj
+[ 74%] Building CXX object CMakeFiles/audit_log_test.dir/src/domain/audit/AuditLogEntry.cpp.obj
+[ 77%] Building CXX object CMakeFiles/audit_log_test.dir/tests/src/fakes/FakeClock.cpp.obj
+[ 81%] Building CXX object CMakeFiles/audit_log_test.dir/tests/src/fakes/FakeAuditLogger.cpp.obj
+[ 85%] Linking CXX executable audit_log_test.exe
+[ 85%] Built target audit_log_test
+[ 88%] Building CXX object CMakeFiles/undo_result_test.dir/tests/src/unit/undo/UndoResultTest.cpp.obj
+[ 92%] Building CXX object CMakeFiles/undo_result_test.dir/src/domain/undo/UndoResult.cpp.obj
+[ 96%] Building CXX object CMakeFiles/undo_result_test.dir/src/domain/audit/AuditLogEntry.cpp.obj
+[100%] Linking CXX executable undo_result_test.exe
+[100%] Built target undo_result_test
+
+Lệnh: ctest --test-dir build -R "booking|customer" --output-on-failure
+Test project D:/git/fake_repo/project_OOP/build
+No tests were found!!!
+
+Ghi chú: CMakeLists.txt gốc (thuộc phạm vi chung, chưa mở khóa chỉnh sửa) hiện mới đăng ký 6 test của phân hệ clock/audit/undo (DateTimeRoleTest, ClockTest, AuditLogEntryTest, AuditLoggerTest, AuditLogTest, UndoResultTest) và chưa gọi add_subdirectory cho src/domain/booking, src/domain/customer, tests/src/unit/booking, tests/src/unit/customer.
+
+=== 2. BUILD & CHẠY ĐẦY ĐỦ 10 UNIT TEST PHÂN HỆ BOOKING & CUSTOMER ===
+Cách chạy: Dùng CMake harness độc lập ngoài repo gọi trực tiếp:
+  - src/domain/booking/CMakeLists.txt (liên kết thêm src/domain/fees/Money.cpp)
+  - src/domain/customer/CMakeLists.txt
+  - tests/src/unit/booking/CMakeLists.txt
+  - tests/src/unit/customer/CMakeLists.txt
+
+Kết quả build (C++17, -Wall -Wextra, 0 cảnh báo):
+[  3%] Building CXX object CMakeFiles/phuc_money_dep.dir/D_/git/fake_repo/project_OOP/src/domain/fees/Money.cpp.obj
+[  6%] Linking CXX static library libphuc_money_dep.a
+[  6%] Built target phuc_money_dep
+[  9%] Building CXX object src_booking/CMakeFiles/logistics_domain_booking.dir/CargoItem.cpp.obj
+[ 12%] Building CXX object src_booking/CMakeFiles/logistics_domain_booking.dir/Booking.cpp.obj
+[ 18%] Building CXX object src_booking/CMakeFiles/logistics_domain_booking.dir/SurchargeRecord.cpp.obj
+[ 18%] Building CXX object src_booking/CMakeFiles/logistics_domain_booking.dir/Shipment.cpp.obj
+[ 21%] Linking CXX static library liblogistics_domain_booking.a
+[ 21%] Built target logistics_domain_booking
+[ 25%] Building CXX object tests_booking/CMakeFiles/booking_test.dir/BookingTest.cpp.obj
+[ 28%] Building CXX object src_customer/CMakeFiles/logistics_domain_customer.dir/Customer.cpp.obj
+[ 31%] Building CXX object tests_booking/CMakeFiles/booking_status_enums_test.dir/StatusEnumsTest.cpp.obj
+[ 34%] Building CXX object tests_booking/CMakeFiles/cargo_item_test.dir/CargoItemTest.cpp.obj
+[ 37%] Building CXX object src_customer/CMakeFiles/logistics_domain_customer.dir/CustomerOperation.cpp.obj
+[ 40%] Linking CXX executable cargo_item_test.exe
+[ 43%] Linking CXX executable booking_status_enums_test.exe
+[ 46%] Linking CXX executable booking_test.exe
+[ 46%] Built target booking_status_enums_test
+[ 46%] Built target cargo_item_test
+[ 50%] Building CXX object src_customer/CMakeFiles/logistics_domain_customer.dir/CustomerOperationView.cpp.obj
+[ 53%] Building CXX object src_customer/CMakeFiles/logistics_domain_customer.dir/CustomerOperationQueryResult.cpp.obj
+[ 56%] Building CXX object tests_booking/CMakeFiles/surcharge_record_test.dir/SurchargeRecordTest.cpp.obj
+[ 56%] Built target booking_test
+[ 59%] Building CXX object tests_booking/CMakeFiles/shipment_test.dir/ShipmentTest.cpp.obj
+[ 62%] Linking CXX static library liblogistics_domain_customer.a
+[ 65%] Linking CXX executable surcharge_record_test.exe
+[ 65%] Built target logistics_domain_customer
+[ 68%] Building CXX object tests_customer/CMakeFiles/customer_test.dir/CustomerTest.cpp.obj
+[ 71%] Building CXX object tests_customer/CMakeFiles/customer_operation_status_test.dir/CustomerOperationStatusTest.cpp.obj
+[ 71%] Built target surcharge_record_test
+[ 75%] Linking CXX executable shipment_test.exe
+[ 78%] Building CXX object tests_customer/CMakeFiles/customer_operation_test.dir/CustomerOperationTest.cpp.obj
+[ 78%] Built target shipment_test
+[ 81%] Linking CXX executable customer_operation_status_test.exe
+[ 84%] Building CXX object tests_customer/CMakeFiles/customer_operation_view_test.dir/CustomerOperationViewTest.cpp.obj
+[ 87%] Linking CXX executable customer_test.exe
+[ 90%] Linking CXX executable customer_operation_test.exe
+[ 90%] Built target customer_operation_status_test
+[ 90%] Built target customer_test
+[ 93%] Building CXX object tests_customer/CMakeFiles/customer_operation_query_result_test.dir/CustomerOperationQueryResultTest.cpp.obj
+[ 93%] Built target customer_operation_test
+[ 96%] Linking CXX executable customer_operation_view_test.exe
+[ 96%] Built target customer_operation_view_test
+[100%] Linking CXX executable customer_operation_query_result_test.exe
+[100%] Built target customer_operation_query_result_test
+
+Kết quả chạy CTest (--output-on-failure):
+ 1/10 Test  #1: booking_status_enums_test ..............   Passed    0.08 sec
+ 2/10 Test  #2: cargo_item_test ........................   Passed    0.09 sec
+ 3/10 Test  #3: booking_test ...........................   Passed    0.11 sec
+ 4/10 Test  #4: surcharge_record_test ..................   Passed    0.09 sec
+ 5/10 Test  #5: shipment_test ..........................   Passed    0.10 sec
+ 6/10 Test  #6: customer_test ..........................   Passed    0.12 sec
+ 7/10 Test  #7: customer_operation_status_test .........   Passed    0.09 sec
+ 8/10 Test  #8: customer_operation_test ................   Passed    0.08 sec
+ 9/10 Test  #9: customer_operation_view_test ...........   Passed    0.10 sec
+10/10 Test #10: customer_operation_query_result_test ...   Passed    0.11 sec
+
+100% tests passed out of 10
+Total Test time (real) =   1.05 sec

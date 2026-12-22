@@ -1,0 +1,122 @@
+=== THÔNG TIN MÔI TRƯỜNG ===
+Ngày chạy: 2026-12-20
+Hệ điều hành: Windows (MinGW Makefiles / MSYS2 UCRT64)
+Trình biên dịch: g++.exe (Rev7, Built by MSYS2 project) 16.2.0
+Chuẩn ngôn ngữ & cờ biên dịch: C++17 (-Wall -Wextra)
+Phạm vi kiểm chứng (Đợt B):
+- Presentation console: CustomerMenu (logistics_presentation_customer), BookingMenu (logistics_presentation_booking)
+- Unit test stream: CustomerMenuTest (customer_menu_test), BookingMenuTest (booking_menu_test)
+- Toàn bộ 20 Unit Test phân hệ booking/ & customer/ (Domain + Service + Codec + Presentation)
+
+=== 1. KIỂM CHỨNG BUILD & TEST GỐC CỦA REPO (KHÔNG ẢNH HƯỞNG ĐỒNG ĐỘI) ===
+Lệnh:
+  cmake -S . -B build
+  cmake --build build -j 4
+  ctest --test-dir build --output-on-failure
+
+Kết quả:
+-- Configuring done (0.2s)
+-- Generating done (0.6s)
+-- Build files have been written to: D:/git/fake_repo/project_OOP/build
+[100%] Built target undo_audit_menu_test
+Test project D:/git/fake_repo/project_OOP/build
+      Start  1: DateTimeRoleTest
+ 1/11 Test  #1: DateTimeRoleTest .................   Passed    0.02 sec
+      Start  2: ClockTest
+ 2/11 Test  #2: ClockTest ........................   Passed    0.02 sec
+      Start  3: AuditLogEntryTest
+ 3/11 Test  #3: AuditLogEntryTest ................   Passed    0.02 sec
+      Start  4: AuditLoggerTest
+ 4/11 Test  #4: AuditLoggerTest ..................   Passed    0.05 sec
+      Start  5: AuditLogTest
+ 5/11 Test  #5: AuditLogTest .....................   Passed    0.02 sec
+      Start  6: UndoResultTest
+ 6/11 Test  #6: UndoResultTest ...................   Passed    0.02 sec
+      Start  7: TransactionScopeTest
+ 7/11 Test  #7: TransactionScopeTest .............   Passed    0.02 sec
+      Start  8: UndoServiceTest
+ 8/11 Test  #8: UndoServiceTest ..................   Passed    0.02 sec
+      Start  9: NvdhUndoCommandsTest
+ 9/11 Test  #9: NvdhUndoCommandsTest .............   Passed    0.02 sec
+      Start 10: NvctUndoCommandsTest
+10/11 Test #10: NvctUndoCommandsTest .............   Passed    0.02 sec
+      Start 11: UndoAuditMenuTest
+11/11 Test #11: UndoAuditMenuTest ................   Passed    0.02 sec
+
+100% tests passed out of 11
+
+Total Test time (real) =   0.25 sec
+
+=== 2. BUILD SẠCH & CHẠY ĐẦY ĐỦ 20/20 UNIT TEST PHÂN HỆ BOOKING & CUSTOMER (ĐỢT A + ĐỢT B) ===
+Cách chạy: Dùng CMake harness độc lập ngoài repo gọi nguyên văn 6 file CMakeLists.txt thuộc phạm vi của Phúc:
+  - src/domain/booking/CMakeLists.txt (logistics_domain_booking)
+  - src/domain/customer/CMakeLists.txt (logistics_domain_customer)
+  - src/presentation/booking/CMakeLists.txt (logistics_presentation_booking)
+  - src/presentation/customer/CMakeLists.txt (logistics_presentation_customer)
+  - tests/src/unit/booking/CMakeLists.txt (tự động include BookingCustomerCodecs.cmake)
+  - tests/src/unit/customer/CMakeLists.txt (tự động include BookingCustomerCodecs.cmake)
+
+Kết quả build (C++17, -Wall -Wextra, 0 cảnh báo, 0 lỗi):
+-- The CXX compiler identification is GNU 16.2.0
+-- Configuring done (1.6s)
+-- Generating done (1.2s)
+[  5%] Built target logistics_domain_booking
+[ 13%] Built target logistics_presentation_booking
+[ 26%] Built target logistics_domain_customer
+[ 30%] Built target logistics_presentation_customer
+[...%] Built target logistics_codecs_booking_customer
+[100%] Built target customer_menu_test
+
+=== 3. KẾT QUẢ CHẠY CTEST (20/20 PASS) ===
+Test project C:/Users/ADMIN/.gemini/antigravity/brain/4c3f0f01-9695-4b3c-92c1-1dbcd01168c7/scratch/phuc_harness_dotb/build
+      Start  1: booking_status_enums_test
+ 1/20 Test  #1: booking_status_enums_test ...............   Passed    0.06 sec
+      Start  2: cargo_item_test
+ 2/20 Test  #2: cargo_item_test .........................   Passed    0.06 sec
+      Start  3: booking_test
+ 3/20 Test  #3: booking_test ............................   Passed    0.04 sec
+      Start  4: surcharge_record_test
+ 4/20 Test  #4: surcharge_record_test ...................   Passed    0.06 sec
+      Start  5: shipment_test
+ 5/20 Test  #5: shipment_test ...........................   Passed    0.06 sec
+      Start  6: booking_shipment_service_test
+ 6/20 Test  #6: booking_shipment_service_test ...........   Passed    0.06 sec
+      Start  7: booking_codec_test
+ 7/20 Test  #7: booking_codec_test ......................   Passed    0.05 sec
+      Start  8: shipment_codec_test
+ 8/20 Test  #8: shipment_codec_test .....................   Passed    0.07 sec
+      Start  9: booking_menu_test
+ 9/20 Test  #9: booking_menu_test .......................   Passed    0.06 sec
+      Start 10: customer_test
+10/20 Test #10: customer_test ...........................   Passed    0.07 sec
+      Start 11: customer_operation_status_test
+11/20 Test #11: customer_operation_status_test ..........   Passed    0.05 sec
+      Start 12: customer_operation_test
+12/20 Test #12: customer_operation_test .................   Passed    0.05 sec
+      Start 13: customer_operation_view_test
+13/20 Test #13: customer_operation_view_test ............   Passed    0.06 sec
+      Start 14: customer_operation_query_result_test
+14/20 Test #14: customer_operation_query_result_test ....   Passed    0.06 sec
+      Start 15: customer_profile_service_test
+15/20 Test #15: customer_profile_service_test ...........   Passed    0.05 sec
+      Start 16: customer_operation_service_test
+16/20 Test #16: customer_operation_service_test .........   Passed    0.05 sec
+      Start 17: customer_operation_query_service_test
+17/20 Test #17: customer_operation_query_service_test ...   Passed    0.05 sec
+      Start 18: customer_codec_test
+18/20 Test #18: customer_codec_test .....................   Passed    0.06 sec
+      Start 19: customer_operation_codec_test
+19/20 Test #19: customer_operation_codec_test ...........   Passed    0.05 sec
+      Start 20: customer_menu_test
+20/20 Test #20: customer_menu_test ......................   Passed    0.04 sec
+
+100% tests passed out of 20
+
+Total Test time (real) =   1.20 sec
+
+=== 4. KIỂM TRA RANH GIỚI 3 TẦNG & PHẠM VI ===
+- Quét #include trong include/presentation/{booking,customer}/ và src/presentation/{booking,customer}/:
+  0 kết quả khớp IDataRepository, CustomerOperationService, fstream hay infrastructure.
+- static_assert trong CustomerMenuTest và BookingMenuTest xác nhận cấm Copy/Move và chặn tiêm IDataRepository / CustomerOperationService / UndoService / IClock.
+- Không sửa bất kỳ file nào ngoài phạm vi Đợt B (git diff --ignore-cr-at-eol --stat xác nhận 0 thay đổi nội dung trên file đồng đội).
+- Không phát sinh lỗi mới trong Đợt B (giới hạn môi trường ASan/UBSan trên MinGW-w64 vẫn giữ nguyên ghi nhận tại Phuc_02_ASan_UBSan_MoiTruong.txt).

@@ -1,0 +1,19 @@
+Command: python -m unittest discover -s translation -p "test_CustomerOperation.py" -v
+Target: translation/CustomerOperation.py (Python 3 translation of CustomerOperation & CustomerOperationStatus)
+Date: 2026-12-22
+
+test_closed_set_and_terminal_states (test_CustomerOperation.CustomerOperationStatusTest.test_closed_set_and_terminal_states) ... ok
+test_parse_filter_validation_and_round_trip (test_CustomerOperation.CustomerOperationStatusTest.test_parse_filter_validation_and_round_trip) ... ok
+test_aliasing_vs_clone_and_copy (test_CustomerOperation.CustomerOperationTest.test_aliasing_vs_clone_and_copy) ... ok
+test_cancel_path_and_immutability (test_CustomerOperation.CustomerOperationTest.test_cancel_path_and_immutability) ... ok
+test_complete_path_and_immutability (test_CustomerOperation.CustomerOperationTest.test_complete_path_and_immutability) ... ok
+test_construction_and_invariants (test_CustomerOperation.CustomerOperationTest.test_construction_and_invariants) ... ok
+test_encapsulation_and_slots (test_CustomerOperation.CustomerOperationTest.test_encapsulation_and_slots) ... ok
+test_entity_equality_and_hash_by_booking_id (test_CustomerOperation.CustomerOperationTest.test_entity_equality_and_hash_by_booking_id) ... ok
+test_exception_check_order_matches_cpp (test_CustomerOperation.CustomerOperationTest.test_exception_check_order_matches_cpp) ... ok
+test_unicode_nbsp_not_treated_as_ascii_whitespace (test_CustomerOperation.CustomerOperationTest.test_unicode_nbsp_not_treated_as_ascii_whitespace) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.001s
+
+OK
