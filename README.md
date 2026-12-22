@@ -70,18 +70,43 @@ project_OOP/
 
 ---
 
-## 4. Build và chạy chương trình
+## 4. Build, chạy chương trình và chạy test
 
 Yêu cầu: trình biên dịch hỗ trợ **C++17** (GCC/Clang/MSVC); khuyến nghị **CMake >= 3.16**.
 
+> **Quan trọng:** Luôn đứng tại **thư mục gốc `project_OOP`** khi chạy chương trình để tìm đúng đường dẫn `data/seed/`, `data/demo/`, `data/runtime/`.
+
 ### Cách 1: Build bằng CMake (khuyến nghị)
+
+**Bước 1 — Build:**
 
 ```bash
 cmake -S . -B build
 cmake --build build
 ```
 
-Bật **AddressSanitizer + UndefinedBehaviorSanitizer** (GCC/Clang trên Linux/WSL):
+**Bước 2 — Chạy chương trình:**
+
+- **Linux / macOS / WSL:**
+  ```bash
+  ./build/logistics_fcl
+  ```
+- **Windows (PowerShell/CMD với MinGW hoặc Ninja):**
+  ```powershell
+  .\build\logistics_fcl.exe
+  ```
+- **Windows (Visual Studio / MSVC multi-config):**
+  ```powershell
+  .\build\Debug\logistics_fcl.exe
+  ```
+
+**Bước 3 — Chạy bộ test tự động:**
+
+```bash
+ctest --test-dir build --output-on-failure
+```
+
+**Chạy kèm AddressSanitizer + UndefinedBehaviorSanitizer (GCC/Clang trên Linux/WSL):**
 
 ```bash
 cmake -S . -B build-asan -DENABLE_SANITIZERS=ON
@@ -90,6 +115,10 @@ ctest --test-dir build-asan --output-on-failure
 ```
 
 ### Cách 2: Build trực tiếp bằng `g++` trên Windows (tạo 1 file `.exe` độc lập `-static`)
+
+Dùng khi máy chưa cài CMake (hoặc muốn xuất 1 file `.exe` mang sang máy Windows khác không cần kèm DLL MinGW):
+
+**Bước 1 — Build (PowerShell tại thư mục gốc `project_OOP`):**
 
 ```powershell
 $srcs = @()
@@ -106,6 +135,12 @@ New-Item -ItemType Directory -Path web\build -Force | Out-Null
 g++ -std=c++17 -O2 -Wall -Wextra -static -Iinclude @srcs -o web/build/logistics_fcl.exe
 ```
 
+**Bước 2 — Chạy chương trình:**
+
+```powershell
+.\web\build\logistics_fcl.exe
+```
+
 ### Chế độ khởi động (Console)
 
 Khi chạy `logistics_fcl` / `web/build/logistics_fcl.exe`:
@@ -118,13 +153,41 @@ Menu chính gồm 9 chức năng: `(1)` Khách hàng, `(2)` Booking & Shipment, 
 
 ## 5. Giao diện Web Demo (tùy chọn trình bày)
 
-Thư mục `web/` tách biệt hoàn toàn với lõi C++17 (backend Python 3 chỉ dùng thư viện chuẩn, điều khiển trực tiếp `web/build/logistics_fcl.exe`).
+Thư mục `web/` tách biệt hoàn toàn với lõi C++17 (backend Python 3 chỉ dùng thư viện chuẩn, điều khiển trực tiếp file thực thi **`web/build/logistics_fcl.exe`** trên Windows hoặc **`web/build/logistics_fcl`** trên Linux/macOS/WSL).
+
+> **Lưu ý:** File thực thi trong `web/build/` **không có sẵn trên GitHub** (được loại khỏi Git trong `web/.gitignore`). Bạn **phải build/copy** file này ở **Bước 1** trước khi chạy `server.py`.
+
+**Bước 1 — Đảm bảo tồn tại file thực thi trong `web/build/`:**
+- Nếu bạn đã build bằng **Cách 2 (`g++`)** ở Mục 4: file đã nằm sẵn đúng chỗ `web/build/logistics_fcl.exe`, bỏ qua bước này.
+- Nếu bạn đã build bằng **Cách 1 (`CMake`)** ở Mục 4: copy file thực thi sang `web/build/`:
+  - **Windows (PowerShell — MinGW/Ninja):**
+    ```powershell
+    New-Item -ItemType Directory -Path web\build -Force | Out-Null
+    Copy-Item .\build\logistics_fcl.exe .\web\build\logistics_fcl.exe -Force
+    ```
+  - **Windows (PowerShell — Visual Studio/MSVC):**
+    ```powershell
+    New-Item -ItemType Directory -Path web\build -Force | Out-Null
+    Copy-Item .\build\Debug\logistics_fcl.exe .\web\build\logistics_fcl.exe -Force
+    ```
+  - **Linux / macOS / WSL:**
+    ```bash
+    mkdir -p web/build
+    cp build/logistics_fcl web/build/logistics_fcl
+    ```
+
+**Bước 2 — Khởi chạy web server (tại thư mục gốc `project_OOP`):**
 
 ```bash
 python web/server.py
 ```
 
-Sau đó mở trình duyệt tại **`http://127.0.0.1:8080`**, bấm **Nạp lại Data Seed** để đưa `data/demo/` về đúng trạng thái sạch từ `data/seed/`.
+*(Trên Linux/macOS nếu không có lệnh `python`, dùng `python3 web/server.py`.)*
+
+**Bước 3 — Mở trình duyệt:**
+Truy cập **`http://127.0.0.1:8080`**, bấm **`Nạp lại Data Seed`** trên thanh trên cùng để đưa `data/demo/` về đúng trạng thái sạch từ `data/seed/`.
+
+**Bước 4 — Dừng server:** nhấn `Ctrl + C` trong cửa sổ terminal đang chạy `server.py`.
 
 ---
 
